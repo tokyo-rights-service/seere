@@ -1,0 +1,65 @@
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+mod delimited;
+mod engine;
+mod excel;
+mod export;
+mod grid;
+#[derive(Clone, Debug)]
+pub struct ImportOptions {
+    pub encoding: String,
+    pub delimiter: Option<char>,
+    pub header: Option<usize>,
+    pub sheet: Option<String>,
+}
+impl Default for ImportOptions {
+    fn default() -> Self {
+        Self {
+            encoding: String::new(),
+            delimiter: None,
+            header: Some(1),
+            sheet: None,
+        }
+    }
+}
+pub enum Input {
+    Header {
+        names: Vec<String>,
+        format: String,
+    },
+    Row {
+        line: u64,
+        values: Vec<Option<String>>,
+    },
+    Sheets(Vec<String>),
+    Widen(usize),
+}
+mod app;
+mod compare_ui;
+mod jobs;
+mod welcome;
+
+fn main() -> eframe::Result<()> {
+    let files = std::env::args_os()
+        .skip(1)
+        .map(std::path::PathBuf::from)
+        .collect::<Vec<_>>();
+    let options = eframe::NativeOptions {
+        viewport: eframe::egui::ViewportBuilder::default()
+            .with_icon(eframe::egui::IconData {
+                rgba: include_bytes!(concat!(env!("OUT_DIR"), "/icon.rgba")).to_vec(),
+                width: 256,
+                height: 256,
+            })
+            .with_inner_size([1220., 780.])
+            .with_min_inner_size([760., 480.]),
+        ..Default::default()
+    };
+    eframe::run_native(
+        "seere",
+        options,
+        Box::new(move |cc| {
+            let queue = jobs::Queue::start()?;
+            Ok(Box::new(app::App::new(&cc.egui_ctx, queue, files)))
+        }),
+    )
+}

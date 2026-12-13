@@ -1,0 +1,468 @@
+//! Delimited text import: one strict, bounded parser for both preview and import.
+use crate::{ImportOptions, Input};
+use anyhow::{Context, Result, bail, ensure};
+use encoding_rs::{DecoderResult, Encoding, SHIFT_JIS, UTF_8, UTF_16BE, UTF_16LE};
+use std::{fs::File, io::Read, path::Path};
+
+const CHUNK: usize = 64 * 1024;
+const MAX_RECORD: usize = 64 * 1024 * 1024; // decoded bytes, including delimiters
+const MAX_COLUMNS: usize = 65_536;
+
+fn charset(sample: &[u8], requested: &str) -> Result<(&'static Encoding, usize)> {
+    let explicit = match requested.trim().to_ascii_lowercase().as_str() {
+        "" | "auto" | "自動" | "自動判定" => None,
+        "utf-8" | "utf8" | "utf-8 bom" => Some(UTF_8),
+        "cp932" | "shift_jis" | "shift-jis" | "sjis" | "windows-31j" => Some(SHIFT_JIS),
+        "utf-16le" | "utf16le" => Some(UTF_16LE),
+        "utf-16be" | "utf16be" => Some(UTF_16BE),
+        _ => bail!("対応していない文字コードです。"),
+    };
+    if let Some((encoding, skip)) = Encoding::for_bom(sample) {
+        ensure!(
+            explicit.is_none_or(|e| e == encoding),
+            "指定した文字コードとBOMが一致しません。"
+        );
+        return Ok((encoding, skip));
+    }
+    if let Some(encoding) = explicit {
+        return Ok((encoding, 0));
+    }
+
+    // ASCII punctuation in BOM-less UTF-16 has a zero byte on a consistent side.
+    let mut zero = [0_usize; 2];
+    for pair in sample.chunks_exact(2) {
+        for i in 0..2 {
+            if pair[i] == 0 && pair[1 - i].is_ascii() && pair[1 - i] != 0 {
+                zero[i] += 1;
+            }
+        }
+    }
+    let enc = if zero[1] >= 2 && zero[1] > zero[0] * 4 {
+        UTF_16LE
+    } else if zero[0] >= 2 && zero[0] > zero[1] * 4 {
+        UTF_16BE
+    } else if std::str::from_utf8(sample).is_err_and(|e| e.error_len().is_some()) {
+        SHIFT_JIS
+    } else {
+        UTF_8
+    };
+    if enc == UTF_8
+        && !sample.is_ascii()
+        && std::str::from_utf8(sample).is_ok()
+        && SHIFT_JIS
+            .decode_without_bom_handling_and_without_replacement(sample)
+            .is_some()
+    {
+        bail!("UTF-8 と CP932 の両方で読み取れます。読込設定で文字コードを指定してください。");
+    }
+    Ok((enc, 0))
+}
+
+// Count separators outside quotes. Prefer the extension for equally stable candidates.
+fn infer_delimiter(sample: &str, fallback: char, header: Option<usize>) -> char {
+    let mut best = (0, false, 0);
+    let mut delimiter = fallback;
+    for candidate in [',', '\t', ';', '|'] {
+        let mut counts = Vec::with_capacity(32);
+        let (mut quoted, mut populated, mut count) = (false, false, 0);
+        for ch in sample.chars() {
+            if !quoted && matches!(ch, '\r' | '\n') {
+                if populated {
+                    counts.push(count);
+                    if counts.len() == 32 {
+                        break;
+                    }
+                    populated = false;
+                    count = 0;
+                }
+            } else {
+                populated = true;
+                if ch == '"' {
+                    quoted = !quoted;
+                } else if !quoted && ch == candidate {
+                    count += 1;
+                }
+            }
+        }
+        if populated && !quoted && counts.len() < 32 {
+            counts.push(count);
+        }
+        let start = header.unwrap_or(1).saturating_sub(1);
+        let body = counts.get(start..).unwrap_or_default();
+        let width = body.first().copied().unwrap_or(0);
+        if width > 0 {
+            let score = (
+                body.iter().filter(|&&n| n == width).count(),
+                candidate == fallback,
+                width,
+            );
+            if score > best {
+                best = score;
+                delimiter = candidate;
+            }
+        }
+    }
+    delimiter
+}
+
+#[derive(Default, PartialEq)]
+enum State {
+    #[default]
+    Bare,
+    Quoted,
+    AfterQuote,
+}
+
+struct Records<'a> {
+    emit: &'a mut dyn FnMut(Input) -> Result<()>,
+    header: Option<usize>,
+    format: String,
+    delimiter: char,
+    width: Option<usize>,
+    record: usize,
+    line: u64,
+    start: u64,
+    bytes: usize,
+    prev_cr: bool,
+    state: State,
+    fields: Vec<Option<String>>,
+    value: String,
+}
+
+impl Records<'_> {
+    fn field(&mut self) -> Result<()> {
+        ensure!(
+            self.fields.len() < MAX_COLUMNS,
+            "{}行目の列数が上限（{}列）を超えました。",
+            self.start,
+            MAX_COLUMNS
+        );
+        self.fields.push(Some(std::mem::take(&mut self.value)));
+        self.state = State::Bare;
+        Ok(())
+    }
+
+    fn finish_record(&mut self) -> Result<()> {
+        ensure!(
+            self.state != State::Quoted,
+            "{}行目から始まる引用符が閉じていません。",
+            self.start
+        );
+        if self.bytes == 0 {
+            return Ok(());
+        }
+        self.field()?;
+        self.bytes = 0;
+        self.record += 1;
+        let values = std::mem::take(&mut self.fields);
+        if self.header.is_some_and(|n| self.record < n) {
+            return Ok(());
+        }
+        if let Some(width) = self.width {
+            ensure!(
+                values.len() == width,
+                "{}行目の列数が一致しません（想定 {} 列、実際 {} 列）。",
+                self.start,
+                width,
+                values.len()
+            );
+        } else {
+            self.width = Some(values.len());
+            let format = std::mem::take(&mut self.format);
+            if self.header.is_some() {
+                let names = values.into_iter().map(Option::unwrap_or_default).collect();
+                return (self.emit)(Input::Header { names, format });
+            }
+            let names = (1..=values.len()).map(|i| format!("列{i}")).collect();
+            (self.emit)(Input::Header { names, format })?;
+        }
+        (self.emit)(Input::Row {
+            line: self.start,
+            values,
+        })
+    }
+
+    fn feed(&mut self, text: &str) -> Result<()> {
+        for ch in text.chars() {
+            let paired_lf = self.prev_cr && ch == '\n';
+            self.prev_cr = ch == '\r';
+            if matches!(ch, '\r' | '\n') {
+                if !paired_lf {
+                    self.line += 1;
+                }
+                if self.state != State::Quoted {
+                    self.finish_record()?;
+                    self.start = self.line;
+                    continue;
+                }
+            }
+            self.bytes += ch.len_utf8();
+            ensure!(
+                self.bytes <= MAX_RECORD,
+                "{}行目のレコードが上限（64 MiB）を超えました。",
+                self.start
+            );
+            match self.state {
+                State::Quoted if ch == '"' => self.state = State::AfterQuote,
+                State::Quoted => self.value.push(ch),
+                _ if ch == self.delimiter => self.field()?,
+                State::AfterQuote if ch == '"' => {
+                    self.value.push('"');
+                    self.state = State::Quoted;
+                }
+                State::AfterQuote => {
+                    bail!("{}行目の閉じ引用符の後に余分な文字があります。", self.line)
+                }
+                State::Bare if ch == '"' => {
+                    ensure!(
+                        self.value.is_empty(),
+                        "{}行目の引用符の位置が不正です。",
+                        self.line
+                    );
+                    self.state = State::Quoted;
+                }
+                State::Bare => self.value.push(ch),
+            }
+        }
+        Ok(())
+    }
+}
+
+pub fn read(
+    path: &Path,
+    options: &ImportOptions,
+    emit: &mut dyn FnMut(Input) -> Result<()>,
+) -> Result<()> {
+    ensure!(
+        options.header != Some(0),
+        "見出し行は1以上で指定してください。"
+    );
+    ensure!(
+        !matches!(options.delimiter, Some('"' | '\r' | '\n')),
+        "区切り文字に引用符や改行は使えません。"
+    );
+    let mut file = File::open(path).context("ファイルを開けません。")?;
+    let mut bytes = vec![0; CHUNK];
+    let mut n = file
+        .read(&mut bytes)
+        .context("先頭の読み込みに失敗しました。")?;
+    let (encoding, mut pos) = charset(&bytes[..n], &options.encoding)?;
+    let mut decoder = encoding.new_decoder_without_bom_handling();
+    let mut text = String::with_capacity(CHUNK * 3 + 16);
+    let fallback = if path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("tsv") || ext.eq_ignore_ascii_case("txt"))
+    {
+        '\t'
+    } else {
+        ','
+    };
+    let mut parser = Records {
+        emit,
+        header: options.header,
+        format: String::new(),
+        delimiter: fallback,
+        width: None,
+        record: 0,
+        line: 1,
+        start: 1,
+        bytes: 0,
+        prev_cr: false,
+        state: State::Bare,
+        fields: Vec::new(),
+        value: String::new(),
+    };
+    let mut offset = 0_u64;
+    loop {
+        text.clear();
+        let (result, used) =
+            decoder.decode_to_string_without_replacement(&bytes[pos..n], &mut text, n == 0);
+        pos += used;
+        if offset == 0 && parser.record == 0 && parser.format.is_empty() {
+            parser.delimiter = options
+                .delimiter
+                .unwrap_or_else(|| infer_delimiter(&text, fallback, options.header));
+            let sep = match parser.delimiter {
+                '\t' => "タブ".to_string(),
+                c => c.to_string(),
+            };
+            let name = if encoding == SHIFT_JIS {
+                "CP932"
+            } else {
+                encoding.name()
+            };
+            parser.format = format!("{name} · 区切り {sep}");
+        }
+        parser.feed(&text)?;
+        match result {
+            DecoderResult::Malformed(length, after) => {
+                let byte =
+                    (offset + pos as u64).saturating_sub(u64::from(length) + u64::from(after)) + 1;
+                bail!(
+                    "{}行目（{}バイト目）に不正なデータがあります。文字コードを確認してください。",
+                    parser.line,
+                    byte
+                );
+            }
+            DecoderResult::OutputFull => continue,
+            DecoderResult::InputEmpty if n == 0 => break,
+            DecoderResult::InputEmpty => {
+                offset += n as u64;
+                pos = 0;
+                n = file
+                    .read(&mut bytes)
+                    .context("ファイルの読み込みに失敗しました。")?;
+            }
+        }
+    }
+    parser.finish_record()?;
+    ensure!(parser.record > 0, "ファイルにデータがありません。");
+    ensure!(parser.width.is_some(), "指定した見出し行が見つかりません。");
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use tempfile::NamedTempFile;
+
+    fn parse(bytes: &[u8], options: ImportOptions) -> Result<Vec<Input>> {
+        let mut file = NamedTempFile::new()?;
+        file.write_all(bytes)?;
+        let mut events = Vec::new();
+        read(file.path(), &options, &mut |event| {
+            events.push(event);
+            Ok(())
+        })?;
+        Ok(events)
+    }
+
+    fn standard() -> ImportOptions {
+        ImportOptions {
+            header: Some(1),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn physical_line_numbers_and_quotes() -> Result<()> {
+        let events = parse(
+            b"\xef\xbb\xbfa,a,\r\n\r\n\"1\r\n2\",\"x\"\"y\",\r,,\n\n001, ,NULL",
+            standard(),
+        )?;
+        assert_eq!(events.len(), 4);
+        assert!(matches!(&events[0], Input::Header { names, .. } if names == &["a", "a", ""]));
+        assert!(
+            matches!(&events[1], Input::Row { line: 3, values } if values == &[Some("1\r\n2".into()), Some("x\"y".into()), Some(String::new())])
+        );
+        assert!(matches!(&events[2], Input::Row { line: 5, .. }));
+        assert!(
+            matches!(&events[3], Input::Row { line: 7, values } if values[0].as_deref() == Some("001") && values[1].as_deref() == Some(" "))
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn ambiguous_encoding_requires_a_choice() -> Result<()> {
+        let bytes = b"col\n\xc2\xa2\n";
+        assert!(parse(bytes, standard()).is_err());
+        for enc in ["UTF-8", "CP932"] {
+            let opts = ImportOptions {
+                encoding: enc.into(),
+                ..standard()
+            };
+            let rows = parse(bytes, opts)?;
+            assert!(
+                matches!(&rows[1],Input::Row{values,..} if values[0].as_ref().unwrap().chars().count()==if enc=="UTF-8"{1}else{2})
+            );
+        }
+        Ok(())
+    }
+    #[test]
+    fn legacy_and_utf16() -> Result<()> {
+        let s = "無視\r名\t番号\r東京\t001";
+        let options = ImportOptions {
+            header: Some(2),
+            ..standard()
+        };
+        let (sjis, _, errors) = SHIFT_JIS.encode(s);
+        assert!(!errors);
+        let le: Vec<_> = s.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let be: Vec<_> = s.encode_utf16().flat_map(u16::to_be_bytes).collect();
+        for bytes in [
+            sjis.to_vec(),
+            [b"\xff\xfe".as_slice(), &le].concat(),
+            [b"\xfe\xff".as_slice(), &be].concat(),
+        ] {
+            let rows = parse(&bytes, options.clone())?;
+            assert!(
+                matches!(&rows[1], Input::Row { line: 3, values } if values[0].as_deref() == Some("東京"))
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn manual_unicode_delimiter_and_headerless() -> Result<()> {
+        let options = ImportOptions {
+            delimiter: Some('※'),
+            encoding: String::from("UTF-8"),
+            header: None,
+            ..standard()
+        };
+        let rows = parse("X※\"\"\n".as_bytes(), options)?;
+        assert!(matches!(&rows[0], Input::Header { names, .. } if names == &["列1", "列2"]));
+        assert!(
+            matches!(&rows[1], Input::Row { line: 1, values } if values[1].as_deref() == Some(""))
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn malformed_input_is_rejected() {
+        for input in [
+            "a,b\n1",
+            "x\n\"unclosed",
+            "x\n\"closed\"oops",
+            "x\nin\"side",
+            "\r\n",
+        ] {
+            assert!(parse(input.as_bytes(), standard()).is_err(), "{input}");
+        }
+        let options = ImportOptions {
+            encoding: "UTF-8".into(),
+            ..standard()
+        };
+        assert!(parse(b"a,b\nx,\xff", options).is_err());
+        assert!(parse(b"\xff\xfea\0\n\0b", standard()).is_err());
+    }
+
+    #[test]
+    fn utf8_and_crlf_chunk_boundaries() -> Result<()> {
+        let s = format!("a\n{}東\n", "x".repeat(CHUNK - 3));
+        let events = parse(s.as_bytes(), standard())?;
+        assert!(
+            matches!(&events[1], Input::Row { values, .. } if values[0].as_ref().unwrap().ends_with('東'))
+        );
+        let s = format!("a\n{} \r\nb", "x".repeat(CHUNK - 4));
+        let events = parse(s.as_bytes(), standard())?;
+        assert!(matches!(&events[2], Input::Row { line: 3, .. }));
+        Ok(())
+    }
+
+    #[test]
+    fn cancellation_is_propagated() -> Result<()> {
+        let mut file = NamedTempFile::new()?;
+        file.write_all(b"a\n1\n2\n3\n")?;
+        let mut count = 0;
+        let res = read(file.path(), &standard(), &mut |_| {
+            count += 1;
+            ensure!(count < 2, "stop");
+            Ok(())
+        });
+        assert_eq!(res.unwrap_err().to_string(), "stop");
+        assert_eq!(count, 2);
+        Ok(())
+    }
+}

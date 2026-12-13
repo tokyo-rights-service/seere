@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>seere — Read-only table viewer and comparison tool</title>
+  <meta name="description" content="seere is a read-only desktop viewer. Filter rows, check totals and compare groups across files. All processing happens on your computer, leaving the originals intact.">
+  <link rel="canonical" href="https://seere.rights.tokyo/en">
+  <link rel="alternate" hreflang="ja" href="https://seere.rights.tokyo/">
+  <link rel="alternate" hreflang="en" href="https://seere.rights.tokyo/en">
+  <link rel="alternate" hreflang="ko" href="https://seere.rights.tokyo/ko">
+  <link rel="alternate" hreflang="zh-CN" href="https://seere.rights.tokyo/zh-CN">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+  <header class="wrap">
+    <a class="logo" href="#top" aria-label="seere">
+      <span class="wings"></span><span class="wordmark"></span>
+    </a>
+    <nav aria-label="Language">
+      <a lang="ja" hreflang="ja" href="index.html">日本語</a>
+      <a lang="en" hreflang="en" href="en.html" aria-current="page">English</a>
+      <a lang="ko" hreflang="ko" href="ko.html">한국어</a>
+      <a lang="zh-CN" hreflang="zh-CN" href="zh-CN.html">简体中文</a>
+    </nav>
+  </header>
+  <main>
+    <section class="wrap hero">
+      <div>
+        <p class="formats">CSV <i aria-hidden="true">✦</i> TSV <i aria-hidden="true">✦</i> TXT <i aria-hidden="true">✦</i> XLSX</p>
+        <h1>Open two tables.<br><span>Spot the difference.</span></h1>
+        <p class="intro">seere is a read-only desktop viewer. Filter rows, check totals and compare groups across files. All processing happens on your computer, leaving the originals intact.</p>
+        <div class="actions">
+          <a class="button" href="#download">Downloads <span aria-hidden="true">↓</span></a>
+          <a href="#guide">Getting started <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+      <div class="flight" aria-hidden="true">
+        <div class="rider"></div>
+        <i></i><i></i><i></i><i></i>
+      </div>
+    </section>
+
+    <section id="guide">
+      <div class="wrap guide">
+        <div>
+          <h2>Getting started</h2>
+          <p>The app interface is in Japanese. Look for the labels shown in bold.</p>
+          <a class="preview" href="totals.png">
+            <img src="totals.png" width="1220" height="780" loading="lazy" alt="Four sample rows in seere. The footer shows a total quantity of 12 and a total score of 190.">
+            Enlarge screenshot <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+        <ol>
+          <li>
+            <h3>Open a file</h3>
+            <p>Drag a file into the window. Use <strong lang="ja">読込設定</strong> to choose the encoding and delimiter for CSV, TSV or delimited TXT files, or a worksheet for XLSX.</p>
+          </li>
+          <li>
+            <h3>Filter rows</h3>
+            <p>Select a column, choose a condition, enter a value and click <strong lang="ja">適用</strong>. Click <strong lang="ja">列条件を解除</strong> to see all rows again.</p>
+          </li>
+          <li>
+            <h3>Check totals</h3>
+            <p>Numeric columns have <strong lang="ja">合計</strong> enabled by default. The footer sums every matching row across all pages.</p>
+          </li>
+          <li>
+            <h3>Explore distinct values</h3>
+            <p>Select a column. Use <strong lang="ja">ユニーク件数</strong> to count distinct values or <strong lang="ja">値の一覧</strong> to see each value and its frequency.</p>
+          </li>
+          <li>
+            <h3>Compare two tables</h3>
+            <p>Open both tables and click <strong lang="ja">集計して比較</strong>. Pair the grouping columns and metrics on the left and right. Click <strong lang="ja">比較を実行</strong>. Each difference is the right value minus the left.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="download" class="wrap">
+      <div>
+        <h2>Downloads</h2>
+        <p><strong>Coming soon</strong> · We plan to publish these packages on GitHub Releases.</p>
+      </div>
+      <dl>
+        <div><dt>Windows</dt><dd>ARM64 / x64 · Installer</dd></div>
+        <div><dt>macOS</dt><dd>Apple Silicon · Disk image (DMG)</dd></div>
+      </dl>
+      <a class="button" href="https://github.com/tokyo-rights-service/seere/releases">View GitHub Releases <span aria-hidden="true">↗</span></a>
+    </section>
+  </main>
+  <footer class="wrap">
+    <span class="wordmark" role="img" aria-label="seere"></span>
+    <small>The MIT license covers the code. Character artwork and logos are excluded.</small>
+    <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
+  </footer>
+</body>
+</html>

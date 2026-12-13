@@ -1,0 +1,657 @@
+use eframe::egui;
+use egui::{Align2, Color32, FontId, Key, Pos2, Rect, Sense, Stroke, Ui, Vec2, pos2, vec2};
+
+const ROW: f32 = 28.0;
+const HEADER: f32 = 34.0;
+const GUTTER: f32 = 90.0;
+const INK: Color32 = Color32::from_rgb(43, 38, 56);
+const MUTED: Color32 = Color32::from_rgb(103, 96, 121);
+const PURPLE: Color32 = Color32::from_rgb(102, 54, 166);
+const LIGHT: Color32 = Color32::from_rgb(240, 233, 252);
+const RULE: Color32 = Color32::from_rgb(229, 225, 236);
+const PAPER: Color32 = Color32::from_rgb(249, 248, 252);
+const COPY_LIMIT: usize = 16 * 1024 * 1024;
+type Row = (u64, Vec<Option<String>>);
+type Cell = (usize, usize);
+
+#[derive(Default)]
+pub struct Grid {
+    widths: Vec<f32>,
+    offset: Vec2,
+    anchor: Option<Cell>,
+    cursor: Option<Cell>,
+    detail: bool,
+    detail_start: usize,
+    warn_copy: bool,
+}
+
+fn value(row: &Row, column: usize) -> Option<&str> {
+    row.1.get(column).and_then(Option::as_deref)
+}
+
+// Restrict work *before* laying out a cell, including cells with very long lines.
+fn preview(s: &str, width: f32) -> String {
+    let mut chars = s.chars();
+    let mut out: String = chars
+        .by_ref()
+        .take((width / 5.0) as usize)
+        .map(|ch| match ch {
+            '\n' | '\r' => '↵',
+            '\t' => ' ',
+            _ => ch,
+        })
+        .collect();
+    if chars.next().is_some() {
+        out.push('…');
+    }
+    out
+}
+
+fn label(p: &egui::Painter, cell: Rect, s: &str, right: bool, color: Color32) {
+    let clip = cell.shrink2(vec2(8.0, 0.0));
+    // Keep a visible overflow marker even for right-aligned numbers. Losing
+    // high digits at the left edge could make a large value look smaller.
+    let mut job = egui::text::LayoutJob::simple_singleline(
+        preview(s, cell.width()),
+        FontId::proportional(13.0),
+        color,
+    );
+    job.wrap.max_width = clip.width();
+    job.wrap.max_rows = 1;
+    job.wrap.break_anywhere = true;
+    let galley = p.layout_job(job);
+    let x = if right {
+        clip.right() - galley.size().x
+    } else {
+        clip.left()
+    };
+    let y = clip.center().y - galley.size().y / 2.0;
+    p.with_clip_rect(clip).galley(pos2(x, y), galley, color);
+}
+
+fn selected_bounds(a: Cell, b: Cell) -> (Cell, Cell) {
+    ((a.0.min(b.0), a.1.min(b.1)), (a.0.max(b.0), a.1.max(b.1)))
+}
+
+fn copy_range(names: &[String], rows: &[Row], a: Cell, b: Cell, headers: bool) -> Option<String> {
+    let ((top, left), (bottom, right)) = selected_bounds(a, b);
+    if bottom >= rows.len() || right >= names.len() {
+        return None;
+    }
+    if a == b && !headers {
+        let text = value(&rows[top], left).unwrap_or_default();
+        return (text.len() <= COPY_LIMIT).then(|| text.to_owned());
+    }
+    let mut out = String::new();
+    if headers {
+        append_record(&mut out, names[left..=right].iter().map(String::as_str))?;
+    }
+    for row in &rows[top..=bottom] {
+        append_record(
+            &mut out,
+            (left..=right).map(|c| value(row, c).unwrap_or_default()),
+        )?;
+    }
+    out.pop();
+    Some(out)
+}
+
+fn append_record<'a>(out: &mut String, fields: impl Iterator<Item = &'a str>) -> Option<()> {
+    for (i, s) in fields.enumerate() {
+        if i > 0 {
+            out.push('\t');
+        }
+        if s.len() > COPY_LIMIT.saturating_sub(out.len()) {
+            return None;
+        }
+        if s.contains(['\t', '\r', '\n', '"']) {
+            let doubled = s.bytes().filter(|b| *b == b'"').count();
+            if out.len() + s.len() + doubled + 2 > COPY_LIMIT {
+                return None;
+            }
+            out.push('"');
+            for chunk in s.split_inclusive('"') {
+                out.push_str(chunk);
+                if chunk.ends_with('"') {
+                    out.push('"');
+                }
+            }
+            out.push('"');
+        } else {
+            out.push_str(s);
+        }
+    }
+    out.push('\n');
+    (out.len() <= COPY_LIMIT + 1).then_some(())
+}
+
+fn column_at(edges: &[f32], x: f32) -> usize {
+    edges
+        .partition_point(|&edge| edge <= x)
+        .saturating_sub(1)
+        .min(edges.len() - 2)
+}
+
+impl Grid {
+    pub fn cursor(&self) -> Option<(usize, usize)> {
+        self.cursor
+    }
+
+    pub fn reset(&mut self) {
+        let widths = std::mem::take(&mut self.widths);
+        *self = Self {
+            widths,
+            ..Self::default()
+        };
+    }
+
+    pub fn show(
+        &mut self,
+        ui: &mut Ui,
+        names: &[String],
+        rows: &[Row],
+        numeric: &[bool],
+        selected: &mut usize,
+        summary: &[String],
+    ) {
+        let (frame, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
+        let p = ui.painter_at(frame);
+        p.rect_filled(frame, 0.0, Color32::WHITE);
+        if names.is_empty() || frame.width() < GUTTER + 24.0 || frame.height() < HEADER + ROW {
+            return;
+        }
+        *selected = (*selected).min(names.len() - 1);
+        if self
+            .cursor
+            .is_some_and(|(r, c)| r >= rows.len() || c >= names.len())
+            || self
+                .anchor
+                .is_some_and(|(r, c)| r >= rows.len() || c >= names.len())
+        {
+            self.reset();
+        }
+        self.widths.resize(names.len(), 165.0);
+        let mut edges = Vec::with_capacity(names.len() + 1);
+        edges.push(0.0);
+        for width in &self.widths {
+            edges.push(edges.last().unwrap() + width);
+        }
+
+        let line_count = summary.iter().map(|v| v.lines().count()).max().unwrap_or(0);
+        let footer_height = if line_count > 0 && frame.height() > HEADER + 3.0 * ROW {
+            (8.0 + 19.0 * line_count as f32).min(frame.height() / 3.0)
+        } else {
+            0.0
+        };
+        let body = Rect::from_min_max(
+            frame.min + vec2(GUTTER, HEADER),
+            frame.max - vec2(0.0, footer_height),
+        );
+        let size = vec2(edges[names.len()], rows.len() as f32 * ROW);
+
+        // Let egui own scrollbars, inertia and input; the fixed areas share the
+        // exact viewport used during this paint, not the next frame's offset.
+        let area = ui
+            .scope_builder(egui::UiBuilder::new().max_rect(body), |child| {
+                child.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+                egui::ScrollArea::both()
+                    .auto_shrink([false, false])
+                    .min_scrolled_width(0.0)
+                    .min_scrolled_height(0.0)
+                    .drag_to_scroll(false)
+                    .scroll_offset(self.offset)
+                    .show_viewport(child, |content, viewport| {
+                        content.set_min_size(size);
+                        let origin = content.max_rect().min;
+                        let response = content.interact(
+                            viewport.translate(origin.to_vec2()),
+                            content.id().with("cells"),
+                            Sense::click_and_drag(),
+                        );
+                        (origin, viewport, response)
+                    })
+            })
+            .inner;
+        let (origin, viewport, response) = area.inner;
+        let visible = area.inner_rect.intersect(body);
+        self.offset = area.state.offset;
+        let first = (viewport.top().max(0.0) / ROW).floor() as usize;
+        let last = ((viewport.bottom() / ROW).ceil() as usize).min(rows.len());
+        let first_col = column_at(&edges, viewport.left());
+        let last_col = column_at(&edges, viewport.right());
+        let head = Rect::from_min_max(frame.min, pos2(frame.right(), body.top()));
+        let foot = Rect::from_min_max(pos2(frame.left(), body.bottom()), frame.max);
+        let strip = Rect::from_min_max(
+            pos2(visible.left(), frame.top()),
+            pos2(visible.right(), frame.bottom()),
+        );
+        let cells = p.with_clip_rect(visible);
+        let column_painter = p.with_clip_rect(strip);
+        let left = p.with_clip_rect(Rect::from_min_max(
+            pos2(frame.left(), visible.top()),
+            pos2(body.left(), visible.bottom()),
+        ));
+        let line = Stroke::new(1.0_f32, RULE);
+
+        let pick = |pos: Pos2| -> Option<Cell> {
+            let delta = pos - origin;
+            if delta.x < 0.0 || delta.x >= size.x || delta.y < 0.0 || delta.y >= size.y {
+                return None;
+            }
+            Some(((delta.y / ROW) as usize, column_at(&edges, delta.x)))
+        };
+        if response.clicked() || response.drag_started() {
+            response.request_focus();
+            let pos = if response.drag_started() {
+                ui.input(|i| i.pointer.press_origin())
+            } else {
+                response.interact_pointer_pos()
+            };
+            if let Some(cell) = pos.and_then(pick) {
+                self.select(cell, ui.input(|i| i.modifiers.shift), selected);
+                if response.double_clicked() {
+                    self.detail = true;
+                    self.detail_start = 0;
+                }
+            }
+        }
+        if response.dragged()
+            && let Some(cell) = response.interact_pointer_pos().and_then(pick)
+        {
+            self.select(cell, true, selected);
+        }
+        if response.has_focus() && !rows.is_empty() && !self.detail {
+            ui.memory_mut(|m| {
+                m.set_focus_lock_filter(
+                    response.id,
+                    egui::EventFilter {
+                        horizontal_arrows: true,
+                        vertical_arrows: true,
+                        ..Default::default()
+                    },
+                )
+            });
+            if let Some(cell) = self.keyboard(ui, names, rows, *selected, visible.height()) {
+                self.select(cell, ui.input(|i| i.modifiers.shift), selected);
+                let (r, c) = cell;
+                let target = Rect::from_min_size(
+                    origin + vec2(edges[c], r as f32 * ROW),
+                    vec2(self.widths[c], ROW),
+                );
+                self.offset.x += (target.right() - visible.right()).max(0.0);
+                self.offset.x += (target.left() - visible.left()).min(0.0);
+                self.offset.y += (target.bottom() - visible.bottom()).max(0.0);
+                self.offset.y += (target.top() - visible.top()).min(0.0);
+                ui.ctx().request_repaint();
+            }
+        }
+
+        p.rect_filled(head, 0.0, PAPER);
+        p.rect_filled(foot, 0.0, PAPER);
+        p.rect_filled(
+            Rect::from_min_max(frame.min, pos2(body.left(), frame.bottom())),
+            0.0,
+            PAPER,
+        );
+        let gutter = |y, h| Rect::from_min_size(pos2(frame.left(), y), vec2(GUTTER, h));
+        label(&p, gutter(head.top(), HEADER), "元行", true, MUTED);
+        if footer_height > 0.0 {
+            label(&p, gutter(foot.top(), footer_height), "集計", true, PURPLE);
+        }
+
+        let bounds = self
+            .anchor
+            .zip(self.cursor)
+            .map(|(a, b)| selected_bounds(a, b));
+        for (r, row) in rows.iter().enumerate().take(last).skip(first) {
+            let y = origin.y + r as f32 * ROW;
+            let rect = Rect::from_min_size(pos2(body.left(), y), vec2(visible.width(), ROW));
+            if r % 2 == 1 {
+                cells.rect_filled(rect, 0.0, Color32::from_rgb(252, 251, 254));
+            }
+            let number = gutter(y, ROW);
+            if self.cursor.is_some_and(|c| c.0 == r) {
+                left.rect_filled(number, 0.0, LIGHT);
+            }
+            label(&left, number, &row.0.to_string(), true, MUTED);
+            left.line_segment([number.left_bottom(), number.right_bottom()], line);
+            cells.line_segment([rect.left_bottom(), rect.right_bottom()], line);
+        }
+        if rows.is_empty() {
+            cells.text(
+                visible.center(),
+                Align2::CENTER_CENTER,
+                "表示する行がありません",
+                FontId::proportional(14.0),
+                MUTED,
+            );
+        }
+        for c in first_col..=last_col {
+            let x = origin.x + edges[c];
+            let width = self.widths[c];
+            let title = Rect::from_min_size(pos2(x, head.top()), vec2(width, HEADER));
+            let hit = title.shrink2(vec2(4., 0.)).intersect(strip);
+            let id = response.id.with(c);
+            let header_response = ui.interact(hit, id, Sense::click());
+            let active = *selected == c;
+            if active || header_response.hovered() {
+                column_painter.rect_filled(title, 0.0, if active { LIGHT } else { RULE });
+            }
+            if header_response.clicked() {
+                *selected = c;
+                self.cursor = None;
+                self.anchor = None;
+                self.detail = false;
+                ui.ctx().request_repaint();
+            }
+            if active {
+                column_painter.line_segment(
+                    [title.left_bottom(), title.right_bottom()],
+                    Stroke::new(3.0_f32, PURPLE),
+                );
+            }
+            let number = numeric.get(c).copied().unwrap_or(false);
+            let mut name_rect = title;
+            name_rect.max.x -= if numeric.is_empty() { 50.0 } else { 38.0 };
+            label(
+                &column_painter,
+                name_rect,
+                &names[c],
+                false,
+                if active { PURPLE } else { INK },
+            );
+            column_painter.text(
+                title.right_center() - vec2(9., 0.),
+                Align2::RIGHT_CENTER,
+                if numeric.is_empty() {
+                    "判定中"
+                } else if number {
+                    "数字"
+                } else {
+                    "文字"
+                },
+                FontId::proportional(11.0),
+                MUTED,
+            );
+
+            let handle =
+                Rect::from_center_size(title.right_center(), vec2(8.0, HEADER)).intersect(strip);
+            let resize = ui
+                .interact(handle, id.with("resize"), Sense::click_and_drag())
+                .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
+            if resize.dragged() {
+                self.widths[c] = (width + resize.drag_delta().x).clamp(92.0, 960.0);
+                ui.ctx().request_repaint();
+            }
+            if resize.double_clicked() {
+                let measure = |s: &str| {
+                    p.layout_no_wrap(preview(s, 960.0), FontId::proportional(13.0), INK)
+                        .size()
+                        .x
+                };
+                let mut best = measure(&names[c]) + 60.0;
+                for row in rows.iter().take(last).skip(first) {
+                    best = best.max(measure(value(row, c).unwrap_or_default()) + 20.);
+                }
+                self.widths[c] = best.clamp(92.0, 960.0);
+                ui.ctx().request_repaint();
+            }
+
+            for (r, row) in rows.iter().enumerate().take(last).skip(first) {
+                let rect =
+                    Rect::from_min_size(pos2(x, origin.y + r as f32 * ROW), vec2(width, ROW));
+                if bounds
+                    .is_some_and(|((a, b), (z, w))| (a..=z).contains(&r) && (b..=w).contains(&c))
+                {
+                    cells.rect_filled(rect.shrink(0.5), 0.0, LIGHT);
+                }
+                if self.cursor == Some((r, c)) {
+                    cells.rect_stroke(
+                        rect,
+                        0.0,
+                        Stroke::new(1.6_f32, PURPLE),
+                        egui::StrokeKind::Inside,
+                    );
+                }
+                if let Some(s) = value(row, c) {
+                    label(&cells, rect, s, number, INK);
+                }
+            }
+            if let Some(s) = summary.get(c).filter(|_| footer_height > 0.0) {
+                let foot_painter = column_painter.with_clip_rect(foot);
+                for (n, item) in s.lines().enumerate() {
+                    let rect = Rect::from_min_size(
+                        pos2(x, foot.top() + 4.0 + n as f32 * 19.0),
+                        vec2(width, 19.0),
+                    );
+                    label(&foot_painter, rect, item, number, PURPLE);
+                }
+            }
+            let x = title.right();
+            column_painter.line_segment([pos2(x, frame.top()), pos2(x, visible.bottom())], line);
+            column_painter.line_segment([pos2(x, foot.top()), pos2(x, frame.bottom())], line);
+        }
+        p.line_segment([head.left_bottom(), head.right_bottom()], line);
+        p.line_segment([foot.left_top(), foot.right_top()], line);
+        p.line_segment(
+            [
+                pos2(body.left(), frame.top()),
+                pos2(body.left(), frame.bottom()),
+            ],
+            line,
+        );
+        p.rect_stroke(frame, 0.0, line, egui::StrokeKind::Inside);
+        self.dialogs(ui, response.id, rows, names);
+    }
+
+    fn select(&mut self, cell: Cell, extend: bool, selected: &mut usize) {
+        if !extend || self.anchor.is_none() {
+            self.anchor = Some(cell);
+        }
+        self.cursor = Some(cell);
+        *selected = cell.1;
+    }
+
+    fn keyboard(
+        &mut self,
+        ui: &Ui,
+        names: &[String],
+        rows: &[Row],
+        selected: usize,
+        height: f32,
+    ) -> Option<Cell> {
+        let page = ((height / ROW).floor() as usize).max(1);
+        let (r, c) = self.cursor.unwrap_or((0, selected));
+        let (key, copy, headers) = ui.input(|i| {
+            let key = [
+                Key::ArrowLeft,
+                Key::ArrowRight,
+                Key::ArrowUp,
+                Key::ArrowDown,
+                Key::PageUp,
+                Key::PageDown,
+                Key::Enter,
+                Key::Escape,
+            ]
+            .into_iter()
+            .find(|&k| i.key_pressed(k));
+            let copy = i.events.iter().any(|e| matches!(e, egui::Event::Copy))
+                || (i.modifiers.command && i.key_pressed(Key::C));
+            (key, copy, i.modifiers.shift)
+        });
+        if copy && let Some(a) = self.anchor {
+            if let Some(text) = copy_range(names, rows, a, (r, c), headers) {
+                ui.ctx().copy_text(text);
+            } else {
+                self.warn_copy = true;
+            }
+        }
+        match key? {
+            Key::ArrowLeft => Some((r, c.saturating_sub(1))),
+            Key::ArrowRight => Some((r, (c + 1).min(names.len() - 1))),
+            Key::ArrowUp => Some((r.saturating_sub(1), c)),
+            Key::ArrowDown => Some(((r + 1).min(rows.len() - 1), c)),
+            Key::PageUp => Some((r.saturating_sub(page), c)),
+            Key::PageDown => Some(((r + page).min(rows.len() - 1), c)),
+            Key::Enter => {
+                self.detail = true;
+                self.detail_start = 0;
+                Some((r, c))
+            }
+            Key::Escape => {
+                self.cursor = None;
+                self.anchor = None;
+                None
+            }
+            _ => None,
+        }
+    }
+
+    fn dialogs(&mut self, ui: &Ui, id: egui::Id, rows: &[Row], names: &[String]) {
+        if self.warn_copy {
+            egui::Window::new("コピーできません").id(id.with("limit")).collapsible(false)
+                .open(&mut self.warn_copy).show(ui.ctx(), |ui|{
+                    ui.label("16 MiB を超える選択範囲です。範囲を小さくするか、ファイル出力を使ってください。");
+                });
+        }
+        if self.detail
+            && let Some((r, c)) = self.cursor
+        {
+            let text = value(&rows[r], c);
+            let content = text.unwrap_or_default();
+            let from = content.floor_char_boundary(self.detail_start.min(content.len()));
+            let to = content.floor_char_boundary((from + 4096).min(content.len()));
+            let mut open = true;
+            egui::Window::new("セルの詳細")
+                .id(id.with("details"))
+                .open(&mut open)
+                .default_width(450.0)
+                .collapsible(false)
+                .show(ui.ctx(), |ui| {
+                    ui.strong(format!(
+                        "元行 {}   ·   {}",
+                        rows[r].0,
+                        preview(&names[c], 320.0)
+                    ));
+                    ui.separator();
+                    if content.is_empty() {
+                        ui.weak(if text.is_some() {
+                            "空文字"
+                        } else {
+                            "未入力"
+                        });
+                    } else {
+                        egui::ScrollArea::both().max_height(280.).show(ui, |ui| {
+                            ui.add(
+                                egui::Label::new(&content[from..to])
+                                    .selectable(true)
+                                    .extend(),
+                            );
+                        });
+                    }
+                    ui.separator();
+                    ui.horizontal(|ui| {
+                        if content.len() > 4096 {
+                            if ui.add_enabled(from > 0, egui::Button::new("前")).clicked() {
+                                self.detail_start =
+                                    content.ceil_char_boundary(from.saturating_sub(4096));
+                            }
+                            ui.label(format!("{}–{} / {} B", from + 1, to, content.len()));
+                            if ui
+                                .add_enabled(to < content.len(), egui::Button::new("次"))
+                                .clicked()
+                            {
+                                self.detail_start = to;
+                            }
+                        }
+                        if ui.button("全体をコピー").clicked() {
+                            if content.len() <= COPY_LIMIT {
+                                ui.ctx().copy_text(content.to_owned());
+                            } else {
+                                self.warn_copy = true;
+                            }
+                        }
+                    });
+                });
+            self.detail = open && !ui.input(|i| i.key_pressed(Key::Escape));
+            if !self.detail {
+                ui.memory_mut(|m| m.request_focus(id));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paint_and_select_in_large_grid_without_window() {
+        let ctx = egui::Context::default();
+        let mut grid = Grid::default();
+        let names: Vec<_> = (0..2000).map(|i| format!("Col {i}")).collect();
+        let rows: Vec<Row> = (0..5000)
+            .map(|i| (i + 1, vec![Some(i.to_string())]))
+            .collect();
+        let mut selected = 0;
+        let click = pos2(284.0, 55.0);
+        for action in [None, Some(true), Some(false)] {
+            let mut input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(640., 480.))),
+                ..Default::default()
+            };
+            if let Some(pressed) = action {
+                input.events.push(egui::Event::PointerMoved(click));
+                input.events.push(egui::Event::PointerButton {
+                    pos: click,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                });
+            }
+            let output = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    grid.show(ui, &names, &rows, &[], &mut selected, &["5000".into()]);
+                });
+            });
+            assert!(output.shapes.len() < 1000);
+        }
+        assert_eq!(selected, 1);
+        assert_eq!(grid.cursor, Some((0, 1)));
+        grid.reset();
+        assert!(grid.cursor.is_none());
+    }
+
+    #[test]
+    fn visible_columns_follow_width_boundaries() {
+        let edges = [0.0, 120.0, 220.0, 800.0];
+        assert_eq!(column_at(&edges, 119.9), 0);
+        assert_eq!(column_at(&edges, 120.0), 1);
+        assert_eq!(column_at(&edges, 900.0), 2);
+    }
+
+    #[test]
+    fn copy_preserves_original_values_and_quotes_fields() {
+        let names = ["列1".to_owned(), "列2".to_owned()];
+        let rows = [
+            (10, vec![Some("001".into()), Some("A\tB".into())]),
+            (12, vec![None, Some("\"C\"\nD".into())]),
+        ];
+        assert_eq!(
+            copy_range(&names, &rows, (1, 1), (0, 0), true).unwrap(),
+            "列1\t列2\n001\t\"A\tB\"\n\t\"\"\"C\"\"\nD\""
+        );
+        assert_eq!(
+            copy_range(&names, &rows, (1, 1), (1, 1), false).unwrap(),
+            "\"C\"\nD"
+        );
+    }
+
+    #[test]
+    fn huge_cell_preview_is_bounded() {
+        let s = "今".repeat(1_000_000);
+        let display = preview(&s, 100.);
+        assert!(display.ends_with('…'));
+        assert!(display.len() <= 63);
+    }
+}

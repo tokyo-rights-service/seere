@@ -1,0 +1,48 @@
+# seere
+
+A local, read-only desktop viewer for CSV, TSV, delimited TXT and XLSX files. Open several tables, inspect individual rows, count distinct values, and compare grouped totals across different layouts. The current development build has a Japanese interface.
+
+[Product site (in preparation)](https://seere.rights.tokyo/) · [Releases](https://github.com/tokyo-rights-service/seere/releases) · [Wiki](https://github.com/tokyo-rights-service/seere/wiki)
+
+![seere showing two sample tables with automatic totals](site/totals.png)
+
+## Installation
+
+**Source preview.** The first binary release is in preparation. The public Releases page will list the packages once they are approved. You can build from source today.
+
+| Platform | Planned package |
+| --- | --- |
+| Windows on Arm | ARM64 installer |
+| Windows on Intel or AMD | x64 installer |
+| Mac with Apple silicon | ARM64 disk image |
+
+Install the Windows package for your processor and launch seere from the Start menu. On macOS, open the DMG and drag seere to Applications. Intel Macs are outside the supported target list.
+
+## Try the example tables
+
+1. Drag [both example files](examples/README.md) onto the window or use **ファイルを開く**. Use **読込設定** to choose a sheet, encoding, delimiter or header row. Open tab-delimited `.txt` files directly without renaming them. The viewer detects tabs, commas, semicolons and pipes. Use **読込設定** to override the delimiter or resolve an ambiguous encoding.
+2. Select a column. After import, columns containing only decimal numbers and optional empty cells default to numeric. Padded values such as `00123`, mixed text, empty columns and values beyond the supported decimal precision keep the column in text mode. Toggle **数字とする** to override the type. Original values stay available. Numeric columns start with **合計** enabled. The footer shows totals for all matching rows. Clear **合計** to hide a column’s total. Choose **ユニーク件数** for the distinct count or **値の一覧** for distinct values and frequencies.
+3. Apply a filter with **適用** or Enter. During Japanese input, Enter commits the conversion. Press Enter again to apply the filter. The totals cover all matching records across pages. Hold Shift while choosing another sort column to add it to the sort order.
+4. Use **集計して比較** to match the left and right keys and metrics. Each table is grouped before comparison. Differences are right minus left. Select a result row and choose a side to inspect the source records.
+5. Use **出力** to save all matching rows as UTF-8 CSV or TSV. Copy a selection with Ctrl+C or Command+C.
+
+## Build from source
+
+Use a current stable Rust toolchain, a C++ toolchain for the target platform and the native libraries required by eframe. The build uses the original brand sheet in `assets/seere.png`. On Windows, make the Windows SDK resource compiler (`rc.exe` for MSVC) or target-prefixed MinGW `windres` available on PATH. The default build compiles DuckDB from source. Allow extra time and disk space on the first build.
+
+```sh
+cargo run --locked -- examples/left.csv examples/right.csv
+cargo test --locked
+```
+
+For a dynamically linked developer build, set `DUCKDB_LIB_DIR` to the directory containing the matching DuckDB 2.0.1 library and import library, then use `cargo build --locked --no-default-features`. Make the shared library available at runtime. For the optional synthetic million-row test, run `python3 tools/million.py` from the project root and then `cargo test --locked million_rows -- --ignored --nocapture`. The generator writes about 235 MB of synthetic input under `.local-tools/`.
+
+## Current limits
+
+The UI uses paged data and an embedded on-disk DuckDB session. Large comparisons and distinct counts need free temporary storage. Closing the app normally removes its working database. Crash recovery, global cache quotas and the full performance test matrix are still pending. An XLSX error cell or a formula without a cached result stops the import and reports its location. Excel display formats and formula recalculation are outside this build. Test with copies of non-sensitive data.
+
+For a walkthrough, see the [English guide](wiki/Home.md). To prepare a package locally, see the [packaging notes](packaging/README.md).
+
+## License
+
+The source code is available under the [MIT License](LICENSE). The seere character, logo, icons and other [brand artwork](ARTWORK.md) are excluded. Dependencies retain their own licenses.

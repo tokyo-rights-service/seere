@@ -1,0 +1,46 @@
+name: Prepare Apple Silicon draft
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: macos-draft
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Build the Apple Silicon app
+        run: |
+          test "$(uname -m)" = arm64
+          rustup update stable --no-self-update
+          rustup override set stable
+          rustup target add aarch64-apple-darwin
+          bash packaging/macos/build.sh
+      - name: Run tests and prepare the disk image
+        run: |
+          export DUCKDB_LIB_DIR="$PWD/target/aarch64-apple-darwin/duckdb"
+          export DYLD_LIBRARY_PATH="$DUCKDB_LIB_DIR"
+          export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="-C link-arg=-Wl,-headerpad_max_install_names"
+          cargo test --release --locked --no-default-features --target aarch64-apple-darwin
+          python3 tools/notices.py aarch64-apple-darwin
+          bash packaging/macos/package.sh
+      - name: Attach only to the existing draft for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(awk -F '"' '/^version = / {print $2; exit}' Cargo.toml)
+          tag="v$version"
+          target=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.draft and .tag_name == \"$tag\") | .target_commitish")
+          test "$target" = "$GITHUB_SHA"
+          cd builds
+          file="seere-$version-macos-arm64.dmg"
+          shasum -a 256 "$file" | tee "$file.sha256"
+          gh release upload "$tag" "$file" "$file.sha256" --repo "$GITHUB_REPOSITORY"

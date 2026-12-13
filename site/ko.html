@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>seere — 표 조회, 집계 및 비교 도구</title>
+  <meta name="description" content="seere는 내 컴퓨터에서 실행되는 읽기 전용 표 뷰어입니다. 원본 파일을 그대로 두고 필요한 행만 골라 두 표의 그룹별 합계를 비교할 수 있습니다.">
+  <link rel="canonical" href="https://seere.rights.tokyo/ko">
+  <link rel="alternate" hreflang="ja" href="https://seere.rights.tokyo/">
+  <link rel="alternate" hreflang="en" href="https://seere.rights.tokyo/en">
+  <link rel="alternate" hreflang="ko" href="https://seere.rights.tokyo/ko">
+  <link rel="alternate" hreflang="zh-CN" href="https://seere.rights.tokyo/zh-CN">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+  <header class="wrap">
+    <a class="logo" href="#top" aria-label="seere">
+      <span class="wings"></span><span class="wordmark"></span>
+    </a>
+    <nav aria-label="언어">
+      <a lang="ja" hreflang="ja" href="index.html">日本語</a>
+      <a lang="en" hreflang="en" href="en.html">English</a>
+      <a lang="ko" hreflang="ko" href="ko.html" aria-current="page">한국어</a>
+      <a lang="zh-CN" hreflang="zh-CN" href="zh-CN.html">简体中文</a>
+    </nav>
+  </header>
+  <main>
+    <section class="wrap hero">
+      <div>
+        <p class="formats">CSV <i aria-hidden="true">✦</i> TSV <i aria-hidden="true">✦</i> TXT <i aria-hidden="true">✦</i> XLSX</p>
+        <h1>두 표를 열고<br><span>차이를 찾아보세요.</span></h1>
+        <p class="intro">seere는 내 컴퓨터에서 실행되는 읽기 전용 표 뷰어입니다. 원본 파일을 그대로 두고 필요한 행만 골라 두 표의 그룹별 합계를 비교할 수 있습니다.</p>
+        <div class="actions">
+          <a class="button" href="#download">다운로드 <span aria-hidden="true">↓</span></a>
+          <a href="#guide">기본 사용법 <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+      <div class="flight" aria-hidden="true">
+        <div class="rider"></div>
+        <i></i><i></i><i></i><i></i>
+      </div>
+    </section>
+
+    <section id="guide">
+      <div class="wrap guide">
+        <div>
+          <h2>기본 사용법</h2>
+          <p>앱은 일본어로 표시됩니다. 굵은 글씨가 실제 화면의 항목 이름입니다.</p>
+          <a class="preview" href="totals.png">
+            <img src="totals.png" width="1220" height="780" loading="lazy" alt="예시 데이터 4행과 하단에 표시된 수량 합계 12, 점수 합계 190">
+            화면 확대 <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+        <ol>
+          <li>
+            <h3>파일 열기</h3>
+            <p>파일을 창으로 끌어다 놓으세요. <strong lang="ja">読込設定</strong>에서 CSV, TSV 또는 구분자가 있는 TXT의 문자 인코딩과 구분자, XLSX의 시트를 선택할 수 있습니다.</p>
+          </li>
+          <li>
+            <h3>행 필터링</h3>
+            <p>열을 선택한 뒤 조건과 값을 지정하고 <strong lang="ja">適用</strong>을 누르세요. <strong lang="ja">列条件を解除</strong>를 누르면 모든 행이 다시 표시됩니다.</p>
+          </li>
+          <li>
+            <h3>합계 확인</h3>
+            <p>숫자 열은 기본적으로 <strong lang="ja">合計</strong>가 켜져 있습니다. 표 하단에 모든 페이지에서 조건을 만족하는 행의 합계가 표시됩니다.</p>
+          </li>
+          <li>
+            <h3>고유 값과 빈도 확인</h3>
+            <p>열을 선택하세요. <strong lang="ja">ユニーク件数</strong>로 고유 값의 개수를, <strong lang="ja">値の一覧</strong>으로 각 값의 출현 횟수를 확인할 수 있습니다.</p>
+          </li>
+          <li>
+            <h3>두 표 비교</h3>
+            <p>두 표를 열고 <strong lang="ja">集計して比較</strong>를 누르세요. 왼쪽과 오른쪽 표에서 그룹 기준 열과 집계 항목을 짝지은 뒤 <strong lang="ja">比較を実行</strong>을 누르세요. 차이는 오른쪽 값에서 왼쪽 값을 뺀 결과입니다.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="download" class="wrap">
+      <div>
+        <h2>다운로드</h2>
+        <p><strong>출시 준비 중</strong> · 다음 패키지를 GitHub Releases에서 배포할 예정입니다.</p>
+      </div>
+      <dl>
+        <div><dt>Windows</dt><dd>ARM64 / x64 · 설치 프로그램</dd></div>
+        <div><dt>macOS</dt><dd>Apple Silicon · 디스크 이미지 (DMG)</dd></div>
+      </dl>
+      <a class="button" href="https://github.com/tokyo-rights-service/seere/releases">GitHub Releases 보기 <span aria-hidden="true">↗</span></a>
+    </section>
+  </main>
+  <footer class="wrap">
+    <span class="wordmark" role="img" aria-label="seere"></span>
+    <small>코드에는 MIT 라이선스가 적용됩니다. 캐릭터 원화와 로고는 적용 대상에서 제외됩니다.</small>
+    <a href="#top">맨 위로 <span aria-hidden="true">↑</span></a>
+  </footer>
+</body>
+</html>
