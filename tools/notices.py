@@ -38,6 +38,9 @@ for line in sorted(set(tree.splitlines())):
     if not files:
         upstream = "egui" if name in {"egui-winit","emath","eframe","egui_glow","ecolor","epaint"} else name
         fallback = Path("packaging/licenses") / f"{upstream}-{version[1:]}.txt"
+        apple = Path("packaging/licenses/apple-bindings.txt")
+        if apple.exists() and any(line.startswith(f"{name} {version}  ") for line in apple.read_text().splitlines()):
+            fallback = apple
         if fallback.exists():
             files.append(fallback)
         else:
