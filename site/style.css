@@ -16,11 +16,11 @@
 body, p, h1, h2, h3, ol, dd, dl { margin: 0; }
 a { color: var(--plum); font-weight: 650; text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: .25em; }
-a:focus-visible { outline: 3px solid #953482; outline-offset: 5px; }
+:is(a, button):focus-visible { outline: 3px solid #953482; outline-offset: 5px; }
 strong { color: var(--plum); }
 .wrap { width: min(88%, 72rem); margin: auto; }
 
-header, footer, nav, .logo, .actions, .button, dl div {
+header, footer, nav, .logo, .actions, .button {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -149,10 +149,37 @@ li::before {
 h3 { margin-bottom: .35em; font-size: 1.22rem; }
 li strong { padding-inline: .15em; white-space: nowrap; }
 #download { grid-template-columns: 1fr 1fr; gap: 1.6rem 6%; }
-dl { grid-row: span 2; }
-dl div { gap: 1rem; padding-block: 1rem; border-bottom: 1px solid var(--rule); }
-dt { font-weight: 700; }
-dd { text-align: right; }
+#download h3 { margin-top: 1.4rem; }
+#download p + p { margin-top: .7em; }
+#download [role="status"] { color: var(--plum); font-weight: 650; }
+#download button {
+  cursor: pointer;
+  border: 0;
+  padding: .5em 0;
+  background: none;
+  color: var(--plum);
+  font: inherit;
+  text-decoration: underline;
+}
+#download a:not([href]) { display: none; }
+dl div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: .75rem;
+  padding-block: 1.15rem;
+  border-top: 1px solid var(--rule);
+}
+dl div:last-child { border-bottom: 1px solid var(--rule); }
+dt { font-size: 1.15rem; font-weight: 700; }
+dt span, dt small { color: var(--plum); }
+dt small { display: block; font-size: .85rem; }
+dt small[hidden] { display: none; }
+dd { grid-column: 1; font-size: .94rem; }
+dd:last-child { grid-column: 2; grid-row: 1 / span 2; }
+dl .button { font-size: .95rem; padding: .75em 1.15em; gap: .6em; }
+dl div:not(.recommended) .button { background: #ebdced; color: var(--ink); }
+dl div:not(.recommended) .button:hover { background: #dfc5e0; }
 footer { gap: 1.5rem; flex-wrap: wrap; padding: 2rem 0; border-top: 1px solid var(--rule); }
 footer small { flex: 1; }
 footer .wordmark { width: 5.5rem; }
@@ -182,6 +209,6 @@ footer .wordmark { width: 5.5rem; }
   li { padding-left: 2.6rem; }
   li::before { font-size: 1.5rem; }
   dl div { display: block; }
-  dd { text-align: left; }
+  dl .button { margin-top: .75em; }
   footer small { order: 1; flex-basis: 100%; }
 }

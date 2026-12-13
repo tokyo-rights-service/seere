@@ -9,10 +9,12 @@ parser = argparse.ArgumentParser()
 parser.add_argument("target")
 parser.add_argument("--extra", type=Path, action="append", default=[])
 parser.add_argument("--output", type=Path, default=Path("builds/THIRD-PARTY-NOTICES.txt"))
+parser.add_argument("--updater", action="store_true")
 args = parser.parse_args()
 registry = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")) / "registry/src"
 tree = subprocess.check_output([
     "cargo", "tree", "--locked", "--no-default-features", "--target", args.target,
+    *(["--features", "updater"] if args.updater else []),
     "--edges", "normal", "--prefix", "none", "--format", "{p}|{l}",
 ], text=True)
 

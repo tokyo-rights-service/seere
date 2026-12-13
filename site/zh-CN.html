@@ -11,6 +11,7 @@
   <link rel="alternate" hreflang="ko" href="https://seere.rights.tokyo/ko">
   <link rel="alternate" hreflang="zh-CN" href="https://seere.rights.tokyo/zh-CN">
   <link rel="stylesheet" href="style.css">
+  <script src="download.js" defer></script>
 </head>
 <body id="top">
   <header class="wrap">
@@ -76,16 +77,34 @@
       </div>
     </section>
 
-    <section id="download" class="wrap">
+    <section id="download" class="wrap" aria-labelledby="download-title">
       <div>
-        <h2>下载</h2>
-        <p><strong>即将发布</strong> · 以下安装包计划通过 GitHub Releases 发布。</p>
+        <h2 id="download-title">下载</h2>
+        <p role="status" data-pending="即将发布。发布后，您可以在这里直接下载。" data-paused="已暂停下载。"
+           data-error="无法获取下载信息。" data-loading="正在检查发布状态…"></p>
+        <button type="button" hidden>重试</button>
+        <noscript>请启用 JavaScript 以下载 seere。</noscript>
+        <h3>如何选择版本？</h3>
+        <p>在 Windows 中打开“设置”→“系统”→“关于”，查看“系统类型”。基于 x64 的处理器请选择 x64，基于 ARM 的处理器请选择 ARM64。</p>
+        <p>在 Mac 上，打开苹果菜单 →“关于本机”查看芯片。需要 Apple M 系列芯片，不支持 Intel Mac。</p>
       </div>
       <dl>
-        <div><dt>Windows</dt><dd>ARM64 / x64 · 安装程序</dd></div>
-        <div><dt>macOS</dt><dd>Apple Silicon · 磁盘映像 (DMG)</dd></div>
+        <div data-target="windows-x64">
+          <dt>Windows <span>x64</span><small hidden>✦ 推荐用于此设备</small></dt>
+          <dd>搭载 Intel 或 AMD 的电脑 · EXE</dd>
+          <dd><a class="button" aria-label="下载 seere · Windows x64">下载 <span aria-hidden="true">↓</span></a></dd>
+        </div>
+        <div data-target="windows-arm64">
+          <dt>Windows <span>ARM64</span><small hidden>✦ 推荐用于此设备</small></dt>
+          <dd>搭载骁龙等 Arm 处理器的电脑 · EXE</dd>
+          <dd><a class="button" aria-label="下载 seere · Windows ARM64">下载 <span aria-hidden="true">↓</span></a></dd>
+        </div>
+        <div data-target="macos-arm64">
+          <dt>macOS <span>Apple Silicon</span><small hidden>✦ 推荐用于此设备</small></dt>
+          <dd>搭载 Apple 芯片的 Mac · DMG</dd>
+          <dd><a class="button" aria-label="下载 seere · macOS Apple Silicon">下载 <span aria-hidden="true">↓</span></a></dd>
+        </div>
       </dl>
-      <a class="button" href="https://github.com/tokyo-rights-service/seere/releases">前往 GitHub Releases <span aria-hidden="true">↗</span></a>
     </section>
   </main>
   <footer class="wrap">

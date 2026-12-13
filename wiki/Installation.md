@@ -1,6 +1,6 @@
 # Installation
 
-**v0.1.3 is still a draft.** The steps below describe the planned packages. Check [GitHub Releases](https://github.com/tokyo-rights-service/seere/releases) for published downloads, signing status and any platform-specific limitations.
+**The first public installer is in preparation.** Once it is available, use the [official download section](https://seere.rights.tokyo/#download). It links directly to the installer on GitHub. On supported browsers the recommended version is highlighted. You can always choose manually.
 
 ## Choose the package for your computer
 
@@ -14,13 +14,21 @@ On Windows, check **Settings → System → About → System type**. The install
 
 ## Windows
 
-Run the installer under your normal Windows account. It installs seere for that user in `%LOCALAPPDATA%\Programs\seere` and creates a Start menu shortcut. If the package includes `duckdb.dll`, leave it beside `seere.exe`.
+Run the installer under your normal account and start seere from the Start menu. To remove the app, search for **seere** in **Settings → Apps → Installed apps** and choose **Uninstall**.
 
-To update, close seere and run the newer installer for the same processor. If setup reports a conflict, inspect the installation folder and Start menu shortcut before trying again. Keep any unrelated files you find. To remove the app, search for **seere** in **Settings → Apps → Installed apps** and choose **Uninstall**.
+If you tried an older NSIS test installer, close seere and uninstall that test version once before switching to the update-enabled installer. If you used a development ZIP, retire any shortcuts to that folder. Keep unrelated files and your original data.
 
 ## macOS
 
 Open the disk image and drag **seere.app** into **Applications**. Eject the disk image and open seere from Applications. Quit the app before replacing it with a newer copy or moving it to the Trash.
+
+## Updates
+
+1. Open **seere について** (About seere) to see the installed version. Select **更新を確認** (Check for updates). To check at startup at most once every 24 hours, enable **起動時に更新を自動で確認する**. This option starts off and can be disabled at any time.
+2. When a newer version appears, review the changes. In an update-enabled installation, choose **更新をダウンロード** (Download update). Source and manual-only builds offer the official download page instead.
+3. Finish any work and export the results you want to keep. Close other instances. **更新して再起動** (Update and restart) closes the open tabs and clears their filters. Choose **あとで** (Later) to keep working.
+
+Checking connects to seere.rights.tokyo. Downloads use GitHub. The services receive normal network information such as your IP address. The app sends no filenames, paths, table data or search terms. You can open and analyze local files offline. If an update is unavailable, keep using the installed version and retry later.
 
 ## Try the source build
 

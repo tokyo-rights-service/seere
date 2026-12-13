@@ -11,6 +11,7 @@
   <link rel="alternate" hreflang="ko" href="https://seere.rights.tokyo/ko">
   <link rel="alternate" hreflang="zh-CN" href="https://seere.rights.tokyo/zh-CN">
   <link rel="stylesheet" href="style.css">
+  <script src="download.js" defer></script>
 </head>
 <body id="top">
   <header class="wrap">
@@ -76,16 +77,34 @@
       </div>
     </section>
 
-    <section id="download" class="wrap">
+    <section id="download" class="wrap" aria-labelledby="download-title">
       <div>
-        <h2>ダウンロード</h2>
-        <p><strong>公開準備中</strong> · 次の配布物を GitHub Releases で公開する予定です。</p>
+        <h2 id="download-title">ダウンロード</h2>
+        <p role="status" data-pending="公開準備中です。公開後はここから直接ダウンロードできます。" data-paused="現在、配布を一時停止しています。"
+           data-error="配布情報を取得できませんでした。" data-loading="公開状況を確認しています…"></p>
+        <button type="button" hidden>再確認</button>
+        <noscript>ダウンロードには JavaScript を有効にしてください。</noscript>
+        <h3>どの版を選べばいい？</h3>
+        <p>Windows の「設定」→「システム」→「バージョン情報」で「システムの種類」を確認します。x64 ベースなら x64、ARM ベースなら ARM64 を選んでください。</p>
+        <p>Mac は Apple メニューの「この Mac について」でチップ名を確認します。Apple M シリーズに対応しています。Intel Mac では使えません。</p>
       </div>
       <dl>
-        <div><dt>Windows</dt><dd>ARM64 / x64 · インストーラー</dd></div>
-        <div><dt>macOS</dt><dd>Apple Silicon · ディスクイメージ (DMG)</dd></div>
+        <div data-target="windows-x64">
+          <dt>Windows <span>x64</span><small hidden>✦ この端末におすすめ</small></dt>
+          <dd>Intel・AMD 搭載 PC · EXE</dd>
+          <dd><a class="button" aria-label="ダウンロード seere · Windows x64">ダウンロード <span aria-hidden="true">↓</span></a></dd>
+        </div>
+        <div data-target="windows-arm64">
+          <dt>Windows <span>ARM64</span><small hidden>✦ この端末におすすめ</small></dt>
+          <dd>Snapdragon などの ARM 搭載 PC · EXE</dd>
+          <dd><a class="button" aria-label="ダウンロード seere · Windows ARM64">ダウンロード <span aria-hidden="true">↓</span></a></dd>
+        </div>
+        <div data-target="macos-arm64">
+          <dt>macOS <span>Apple Silicon</span><small hidden>✦ この端末におすすめ</small></dt>
+          <dd>Apple シリコン搭載 Mac · DMG</dd>
+          <dd><a class="button" aria-label="ダウンロード seere · macOS Apple Silicon">ダウンロード <span aria-hidden="true">↓</span></a></dd>
+        </div>
       </dl>
-      <a class="button" href="https://github.com/tokyo-rights-service/seere/releases">GitHub Releases を見る <span aria-hidden="true">↗</span></a>
     </section>
   </main>
   <footer class="wrap">

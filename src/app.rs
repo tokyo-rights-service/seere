@@ -2,6 +2,9 @@ use crate::{ImportOptions, compare_ui::CompareUi, engine::*, grid::Grid, jobs::*
 use eframe::egui::{self, Align, Button, Color32, ComboBox, Context, Key, Layout, RichText, Ui};
 use std::path::PathBuf;
 
+#[path = "update_ui.rs"]
+mod update_ui;
+
 const PURPLE: Color32 = Color32::from_rgb(112, 60, 106);
 const TINT: Color32 = Color32::from_rgb(240, 233, 252);
 const GRAY: Color32 = Color32::from_rgb(104, 97, 122);
@@ -505,6 +508,7 @@ fn pager(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
     (v.page != s.view.page || v.size != s.view.size).then_some(Action::Change(v))
 }
 pub struct App {
+    updates: update_ui::Updates,
     artwork: Option<egui::TextureHandle>,
     tabs: Vec<Tab>,
     active: u64,
@@ -522,6 +526,7 @@ impl App {
     pub fn new(ctx: &Context, queue: Queue, files: Vec<PathBuf>) -> Self {
         setup(ctx);
         let mut app = Self {
+            updates: update_ui::Updates::new(ctx),
             artwork: None,
             tabs: vec![],
             active: 0,
@@ -741,10 +746,11 @@ impl eframe::App for App {
         for t in &mut self.tabs {
             t.poll();
         }
-        let mut picker = ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::O));
-        let mut close = ctx
-            .input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::W))
-            .then_some(self.active);
+        let mut picker = !self.updates.visible()
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::O));
+        let mut close = (!self.updates.visible()
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::W)))
+        .then_some(self.active);
         for f in ctx.input(|i| i.raw.dropped_files.clone()) {
             if let Some(path) = f.path {
                 self.open(ctx, path, ImportOptions::default());
@@ -784,6 +790,7 @@ impl eframe::App for App {
                     self.saving = true;
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    self.updates.header(ui);
                     ui.label(RichText::new("読み取り専用").color(GRAY).size(12.));
                 });
             });
@@ -841,6 +848,9 @@ impl eframe::App for App {
                         .map_or(0, |t| t.id);
                 }
             }
+        }
+        if self.tabs.is_empty() {
+            self.updates.welcome(ctx);
         }
         let mut action = None;
         if let Some(idx) = self.index() {
@@ -943,6 +953,19 @@ impl eframe::App for App {
             self.open_picker(ctx);
         }
         self.dialogs(ctx);
+        let (submitted, running) = self.queue.activity();
+        self.updates.show(
+            ctx,
+            update_ui::Work {
+                tabs: self.tabs.len(),
+                submitted,
+                busy: running
+                    || self.saving
+                    || self.comparing
+                    || self.open_by_path
+                    || self.tabs.iter().any(|tab| tab.pending.is_some()),
+            },
+        );
     }
 }
 #[cfg(test)]

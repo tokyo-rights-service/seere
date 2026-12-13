@@ -1,0 +1,30 @@
+name: Test Apple Silicon updater
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Build local-only test packages
+        run: |
+          test "$(uname -m)" = arm64
+          rustup update stable --no-self-update
+          rustup override set stable
+          dotnet tool install --tool-path "$RUNNER_TEMP/vpk" vpk --version 1.2.161
+          export PATH="$RUNNER_TEMP/vpk:$PATH"
+          # This throwaway value has no corresponding release signer.
+          export SEERE_UPDATE_PUBLIC_KEY=$(openssl rand -hex 32)
+          bash packaging/velopack/package.sh macos-arm64
+          export DUCKDB_LIB_DIR="$PWD/target/aarch64-apple-darwin/duckdb"
+          export DYLD_LIBRARY_PATH="$DUCKDB_LIB_DIR"
+          export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="-C link-arg=-Wl,-headerpad_max_install_names"
+          cargo test --release --locked --no-default-features --features updater --target aarch64-apple-darwin
+          cd builds/velopack/macos-arm64
+          shasum -a 256 -c ./*.sha256

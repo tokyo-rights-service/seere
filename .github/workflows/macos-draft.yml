@@ -1,4 +1,4 @@
-name: Prepare Apple Silicon draft
+name: Prepare legacy Apple Silicon draft (manual updates)
 on:
   workflow_dispatch:
 permissions:

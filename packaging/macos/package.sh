@@ -114,6 +114,13 @@ else
 fi
 sign_code "$app"
 
+# Velopack adds its own updater to this bundle before the final DMG is created.
+if [[ -n ${SEERE_MAC_BUNDLE_OUT:-} ]]; then
+    [[ ! -e $SEERE_MAC_BUNDLE_OUT ]] || fail "App bundle destination exists"
+    mv "$app" "$SEERE_MAC_BUNDLE_OUT"
+    exit 0
+fi
+
 image=$temp/seere.dmg
 hdiutil create -volname seere -srcfolder "$stage" -fs HFS+ -format UDZO "$image"
 if [[ $identity != - ]]; then

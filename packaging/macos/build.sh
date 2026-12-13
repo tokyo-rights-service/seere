@@ -22,7 +22,11 @@ tar -xzf "$archive" -C "$DUCKDB_LIB_DIR"
 # Reserve room for package.sh to replace the library path in the Mach-O header.
 export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="-C link-arg=-Wl,-headerpad_max_install_names"
 package=$(cargo pkgid --locked -p seere)
-out=$(cargo build --locked --release --target "$target" --no-default-features \
+set -- --no-default-features
+if [[ ${SEERE_MAC_UPDATER:-0} == 1 ]]; then
+    set -- "$@" --features updater
+fi
+out=$(cargo build --locked --release --target "$target" "$@" \
     --message-format=json-render-diagnostics | python3 -c '
 import json, sys
 for message in map(json.loads, sys.stdin):

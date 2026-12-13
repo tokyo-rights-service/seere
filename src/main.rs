@@ -36,9 +36,11 @@ pub enum Input {
 mod app;
 mod compare_ui;
 mod jobs;
+mod updates;
 mod welcome;
 
 fn main() -> eframe::Result<()> {
+    updates::init();
     let files = std::env::args_os()
         .skip(1)
         .map(std::path::PathBuf::from)

@@ -2,13 +2,13 @@
 
 A local, read-only desktop viewer for CSV, TSV, delimited TXT and XLSX files. Open several tables, inspect individual rows, count distinct values, and compare grouped totals across different layouts. The current development build has a Japanese interface.
 
-[Product site (in preparation)](https://seere.rights.tokyo/) · [Releases](https://github.com/tokyo-rights-service/seere/releases) · [Wiki](https://github.com/tokyo-rights-service/seere/wiki)
+[Product site](https://seere.rights.tokyo/) · [Releases](https://github.com/tokyo-rights-service/seere/releases) · [Wiki](https://github.com/tokyo-rights-service/seere/wiki)
 
 ![seere showing two sample tables with automatic totals](site/totals.png)
 
 ## Installation
 
-**Source preview.** The first binary release is in preparation. The public Releases page will list the packages once they are approved. You can build from source today.
+**Source preview.** The first binary release is in preparation. Once the first release is approved, use the [download section](https://seere.rights.tokyo/#download) for a direct installer link. You can build from source today.
 
 | Platform | Planned package |
 | --- | --- |
@@ -17,6 +17,8 @@ A local, read-only desktop viewer for CSV, TSV, delimited TXT and XLSX files. Op
 | Mac with Apple silicon | ARM64 disk image |
 
 Install the Windows package for your processor and launch seere from the Start menu. On macOS, open the DMG and drag seere to Applications. Intel Macs are outside the supported target list.
+
+Open **seere について** (About seere) → **更新を確認** (Check for updates) to check manually. Automatic checks are opt-in. Table data stays local. Update-enabled packages ask before downloading and restarting. See the [update guide](wiki/Installation.md#updates) and [release procedure](packaging/updates.md).
 
 ## Try the example tables
 

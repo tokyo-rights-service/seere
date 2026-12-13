@@ -4,6 +4,7 @@ use crate::{ImportOptions, engine::*};
 use anyhow::Result;
 use eframe::egui::Context;
 use std::{
+    cell::Cell,
     path::PathBuf,
     sync::{Arc, Mutex, mpsc},
     thread,
@@ -69,6 +70,9 @@ impl Drop for Pending {
 }
 
 struct Job {
+    // A closed tab drops Pending, but the database worker may still be
+    // finishing the job. Hold this token until its work actually ends.
+    _active: Arc<()>,
     task: Task,
     stop: Arc<Cancel>,
     handle: Handle,
@@ -146,6 +150,8 @@ impl Job {
 }
 
 pub struct Queue {
+    active: Arc<()>,
+    submitted: Cell<u64>,
     queries: Option<mpsc::Sender<Job>>,
     reader: Option<thread::JoinHandle<()>>,
     tx: Option<mpsc::Sender<Job>>,
@@ -180,11 +186,16 @@ impl Queue {
                 }
             })?;
         Ok(Self {
+            active: Arc::new(()),
+            submitted: Cell::new(0),
             queries: Some(queries),
             reader: Some(reader),
             tx: Some(tx),
             thread: Some(thread),
         })
+    }
+    pub fn activity(&self) -> (u64, bool) {
+        (self.submitted.get(), Arc::strong_count(&self.active) > 1)
     }
     pub fn submit(&self, task: Task, ctx: &Context) -> Pending {
         let (tx, messages) = mpsc::channel();
@@ -195,7 +206,9 @@ impl Queue {
         } else {
             &self.tx
         };
+        self.submitted.set(self.submitted.get().wrapping_add(1));
         let _ = lane.as_ref().unwrap().send(Job {
+            _active: self.active.clone(),
             task,
             stop: stop.clone(),
             handle: handle.clone(),

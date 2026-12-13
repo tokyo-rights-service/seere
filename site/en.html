@@ -11,6 +11,7 @@
   <link rel="alternate" hreflang="ko" href="https://seere.rights.tokyo/ko">
   <link rel="alternate" hreflang="zh-CN" href="https://seere.rights.tokyo/zh-CN">
   <link rel="stylesheet" href="style.css">
+  <script src="download.js" defer></script>
 </head>
 <body id="top">
   <header class="wrap">
@@ -76,16 +77,34 @@
       </div>
     </section>
 
-    <section id="download" class="wrap">
+    <section id="download" class="wrap" aria-labelledby="download-title">
       <div>
-        <h2>Downloads</h2>
-        <p><strong>Coming soon</strong> · We plan to publish these packages on GitHub Releases.</p>
+        <h2 id="download-title">Downloads</h2>
+        <p role="status" data-pending="Coming soon. You’ll be able to download seere directly here." data-paused="Downloads are temporarily paused."
+           data-error="Couldn’t load the download details." data-loading="Checking availability…"></p>
+        <button type="button" hidden>Try again</button>
+        <noscript>Enable JavaScript to download seere.</noscript>
+        <h3>Which version do I need?</h3>
+        <p>In Windows, open Settings → System → About. Under System type, choose x64 for an x64-based processor or ARM64 for an ARM-based processor.</p>
+        <p>On a Mac, check the chip in the Apple menu → About This Mac. You’ll need an Apple M-series chip. Intel Macs are unsupported.</p>
       </div>
       <dl>
-        <div><dt>Windows</dt><dd>ARM64 / x64 · Installer</dd></div>
-        <div><dt>macOS</dt><dd>Apple Silicon · Disk image (DMG)</dd></div>
+        <div data-target="windows-x64">
+          <dt>Windows <span>x64</span><small hidden>✦ Recommended for this device</small></dt>
+          <dd>Intel or AMD PCs · EXE</dd>
+          <dd><a class="button" aria-label="Download seere · Windows x64">Download <span aria-hidden="true">↓</span></a></dd>
+        </div>
+        <div data-target="windows-arm64">
+          <dt>Windows <span>ARM64</span><small hidden>✦ Recommended for this device</small></dt>
+          <dd>Arm PCs, including Snapdragon · EXE</dd>
+          <dd><a class="button" aria-label="Download seere · Windows ARM64">Download <span aria-hidden="true">↓</span></a></dd>
+        </div>
+        <div data-target="macos-arm64">
+          <dt>macOS <span>Apple Silicon</span><small hidden>✦ Recommended for this device</small></dt>
+          <dd>Macs with Apple silicon · DMG</dd>
+          <dd><a class="button" aria-label="Download seere · macOS Apple Silicon">Download <span aria-hidden="true">↓</span></a></dd>
+        </div>
       </dl>
-      <a class="button" href="https://github.com/tokyo-rights-service/seere/releases">View GitHub Releases <span aria-hidden="true">↗</span></a>
     </section>
   </main>
   <footer class="wrap">
