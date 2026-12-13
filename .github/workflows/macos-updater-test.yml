@@ -17,6 +17,9 @@ jobs:
           test "$(uname -m)" = arm64
           rustup update stable --no-self-update
           rustup override set stable
+          export DOTNET_ROOT=$(python3 -c 'import pathlib,shutil; print(pathlib.Path(shutil.which("dotnet")).resolve().parent)')
+          export DOTNET_ROLL_FORWARD=Major
+          dotnet --list-runtimes
           dotnet tool install --tool-path "$RUNNER_TEMP/vpk" vpk --version 1.2.161
           export PATH="$RUNNER_TEMP/vpk:$PATH"
           # This throwaway value has no corresponding release signer.
