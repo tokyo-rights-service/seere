@@ -20,9 +20,13 @@ Install the Windows package for your processor and launch seere from the Start m
 
 Open **seere について** (About seere) → **更新を確認** (Check for updates) to check manually. Automatic checks are opt-in. Table data stays local. Update-enabled packages ask before downloading and restarting. See the [update guide](wiki/Installation.md#updates) and [release procedure](packaging/updates.md).
 
+## Work with several tables in one file
+
+Open [multiple-tables.tsv](examples/multiple-tables.tsv) to try the table picker. Select **表1** or **表2** to work with a single table, **付帯情報** to inspect surrounding records, or **全体** to check the source order. For XLSX, choose the worksheet first. Check the proposed ranges before using totals. **表の範囲を編集** creates a separate view with your choice of rows, columns and headers. See [Opening files](wiki/Opening-files.md) for details.
+
 ## Try the example tables
 
-1. Drag [both example files](examples/README.md) onto the window or use **ファイルを開く**. Use **読込設定** to choose a sheet, encoding, delimiter or header row. Open tab-delimited `.txt` files directly without renaming them. The viewer detects tabs, commas, semicolons and pipes. Use **読込設定** to override the delimiter or resolve an ambiguous encoding.
+1. Drag [left.csv and right.csv](examples/README.md) onto the window or use **ファイルを開く**. Use **読込設定** to choose a sheet, encoding, delimiter or header row. Open tab-delimited `.txt` files directly without renaming them. The viewer detects tabs, commas, semicolons and pipes. Use **読込設定** to override the delimiter or resolve an ambiguous encoding.
 2. Select a column. After import, columns containing only decimal numbers and optional empty cells default to numeric. Padded values such as `00123`, mixed text, empty columns and values beyond the supported decimal precision keep the column in text mode. Toggle **数字とする** to override the type. Original values stay available. Numeric columns start with **合計** enabled. The footer shows totals for all matching rows. Clear **合計** to hide a column’s total. Choose **ユニーク件数** for the distinct count or **値の一覧** for distinct values and frequencies.
 3. Apply a filter with **適用** or Enter. During Japanese input, Enter commits the conversion. Press Enter again to apply the filter. The totals cover all matching records across pages. Hold Shift while choosing another sort column to add it to the sort order.
 4. Use **集計して比較** to match the left and right keys and metrics. Each table is grouped before comparison. Differences are right minus left. Select a result row and choose a side to inspect the source records.

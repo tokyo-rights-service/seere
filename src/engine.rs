@@ -1,4 +1,6 @@
 mod compare;
+mod regions;
+use crate::structure::{Detector, Kind, Part};
 use crate::{ImportOptions, Input};
 use anyhow::{Context, Result, bail, ensure};
 pub use compare::Mapping;
@@ -57,6 +59,10 @@ struct NumericSummary {
 #[derive(Clone, Debug)]
 pub struct Table {
     lease: Arc<Lease>,
+    // The import owns the catalog until the GUI moves it to the file tab.
+    // Child tables only share the physical table lease, never the catalog.
+    pub catalog: Option<Box<Catalog>>,
+    projection: Option<Arc<str>>,
     pub names: Vec<String>,
     pub scales: Vec<usize>,
     // Present only for losslessly inferred numeric columns. Includes sparse XLSX cells.
@@ -66,6 +72,12 @@ pub struct Table {
     pub format: String,
     pub sheets: Vec<String>,
     pub source: Vec<PathBuf>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Catalog {
+    pub tables: Vec<(Part, Table)>,
+    pub active: usize,
 }
 
 impl Table {
@@ -85,11 +97,16 @@ impl Table {
         ((32 * 1024 * 1024) / row_cost).clamp(1, 5000)
     }
     pub fn id(&self) -> String {
-        format!("t{}", self.lease.0)
+        self.projection
+            .as_deref()
+            .map(str::to_owned)
+            .unwrap_or_else(|| format!("t{}", self.lease.0))
     }
     fn new(retired: mpsc::Sender<u64>) -> Self {
         Self {
             lease: Arc::new(Lease(NEXT.fetch_add(1, Ordering::Relaxed), retired)),
+            catalog: None,
+            projection: None,
             names: vec![],
             scales: vec![],
             inferred: vec![],
@@ -178,13 +195,14 @@ impl Worker {
             .and_then(|s| s.to_str())
             .unwrap_or("")
             .to_ascii_lowercase();
-        let read: fn(&Path, &ImportOptions, &mut dyn FnMut(Input) -> Result<()>) -> Result<()> =
-            match ext.as_str() {
-                "xlsx" => crate::excel::read,
-                "csv" | "tsv" | "txt" => crate::delimited::read,
-                _ => bail!("CSV・TSV・TXT（区切りテキスト）・XLSXファイルを選択してください"),
-            };
-        read(path, opts, &mut |input| {
+        // Explicit header overrides retain the legacy single-table reader.
+        let auto = !opts.strict && opts.header == Some(1);
+        let excel = ext == "xlsx";
+        let mut detector = auto.then(|| Detector::new(excel));
+        let mut first_line = 0;
+        let mut first_shapes = vec![];
+        let mut last_line = 0;
+        let mut emit = |input| {
             self.check()?;
             match input {
                 Input::Sheets(s) => {
@@ -211,7 +229,7 @@ impl Worker {
                 }
                 Input::Widen(width) => {
                     ensure!(
-                        width > t.names.len() && width <= 16384,
+                        width > t.names.len() && width <= if excel { 16384 } else { 65536 },
                         "シート列数が不正です"
                     );
                     writer.take().context("見出しがありません")?.flush()?;
@@ -248,7 +266,21 @@ impl Worker {
                     profiles.resize(width, NumberProfile::default());
                     writer = Some(self.db.appender(&table)?);
                 }
-                Input::Row { line, values } => {
+                Input::Row { line, mut values } => {
+                    if let Some(d) = &mut detector {
+                        if t.total == 0 {
+                            first_line = line;
+                            first_shapes = values
+                                .iter()
+                                .map(|s| s.as_deref().and_then(decimal_shape).unwrap_or_default())
+                                .collect();
+                        }
+                        last_line = line;
+                        d.observe(line, &values);
+                        if values.len() < t.names.len() {
+                            values.resize(t.names.len(), None);
+                        }
+                    }
                     if !previewed {
                         bytes += values.len() * std::mem::size_of::<Option<String>>();
                     }
@@ -269,7 +301,10 @@ impl Worker {
                     for (i, v) in values.iter().enumerate() {
                         params.push(v);
                         if let Some(s) = v {
-                            profiles[i].observe(s);
+                            // Reuse these profiles for the common single-header case.
+                            if !auto || rid > 1 {
+                                profiles[i].observe(s);
+                            }
                             if !previewed {
                                 bytes += s.len();
                             }
@@ -298,7 +333,14 @@ impl Worker {
                 }
             }
             Ok(())
-        })?;
+        };
+        match ext.as_str() {
+            "xlsx" if auto => crate::excel::read_raw(path, opts, &mut emit),
+            "csv" | "tsv" | "txt" if auto => crate::delimited::read_raw(path, opts, &mut emit),
+            "xlsx" => crate::excel::read(path, opts, &mut emit),
+            "csv" | "tsv" | "txt" => crate::delimited::read(path, opts, &mut emit),
+            _ => bail!("CSV・TSV・TXT（区切りテキスト）・XLSXファイルを選択してください"),
+        }?;
         writer.context("空のファイルです")?.flush()?;
         self.check()?;
         let after = fs::metadata(path)?;
@@ -306,6 +348,31 @@ impl Worker {
             before.len() == after.len() && before.modified()? == after.modified()?,
             "読み込み中にファイルが変更されました。開き直してください"
         );
+        if let Some(d) = detector {
+            ensure!(t.total > 0, "データがありません");
+            // All includes the first record as well as any subsequent headings.
+            first_shapes.resize(profiles.len(), (0, 0));
+            t.scales = profiles
+                .iter()
+                .zip(first_shapes)
+                .map(|(p, (whole, scale))| {
+                    let scale = scale.max(p.scale);
+                    if whole.max(p.whole) + scale <= 38 {
+                        scale
+                    } else {
+                        39
+                    }
+                })
+                .collect();
+            return self.partition(t, d.finish(), first_line, last_line, profiles);
+        }
+        t.apply_profiles(profiles);
+        Ok(t)
+    }
+}
+impl Table {
+    fn apply_profiles(&mut self, profiles: Vec<NumberProfile>) {
+        let t = self;
         for profile in profiles {
             let fits = profile.whole + profile.scale <= 38;
             t.scales.push(if fits { profile.scale } else { 39 });
@@ -315,7 +382,6 @@ impl Worker {
                 total: profile.total.display(profile.scale),
             }));
         }
-        Ok(t)
     }
 }
 

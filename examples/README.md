@@ -21,3 +21,7 @@ Group by the three keys together. Each cell below shows the left result, the rig
 | `01, a, y` | 4 → 4 (0) | 80 → 70 (−10) | 1 → 1 (0) |
 
 Across the whole file, both sides have two distinct tags, `p` and `q`. The right file contains `q` in both groups, so adding the two group counts would overcount it.
+
+## A file containing two tables
+
+Open [multiple-tables.tsv](multiple-tables.tsv) on its own. This fictional inventory report has two tables, each with eight records. **表1** has 239 units received and 109 dispatched. **表2** has 130 units counted. The first two lines and the control count on line 12 are available under **付帯情報**. Choose **全体** to inspect all 21 records, including the two headers. The product codes should keep their leading zeros.

@@ -22,6 +22,14 @@ const META_LIMIT: u64 = 16 << 20;
 type Archive = ZipArchive<File>;
 type Sink<'a> = dyn FnMut(Input) -> Result<()> + 'a;
 
+/// Retain headers and preamble rows in the selected sheet. The headerless
+/// reader preserves sparse columns, worksheet row numbers and late widening.
+pub fn read_raw(path: &Path, options: &ImportOptions, emit: &mut Sink<'_>) -> Result<()> {
+    let mut raw = options.clone();
+    raw.header = None;
+    read(path, &raw, emit)
+}
+
 pub fn read(path: &Path, options: &ImportOptions, emit: &mut Sink<'_>) -> Result<()> {
     let mut archive = ZipArchive::new(File::open(path)?)
         .context("XLSXを開けません。暗号化や破損を確認してください")?;
@@ -549,6 +557,44 @@ mod tests {
         );
         assert!(
             matches!(&events[3],Input::Row{line:10,values} if values==&[None,Some("FALSE".into()),None])
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn raw_preserves_preamble_headers_and_gaps() -> Result<()> {
+        let f = workbook(
+            r#"
+            <row r="1"><c t="str"><v>Report</v></c></row>
+            <row r="2"><c r="XFD2" s="4"/></row>
+            <row r="5"><c r="B5" t="str"><v>Label</v></c></row>
+            <row r="6"><c r="A6"><v>1</v></c><c r="C6"><v>2</v></c></row>
+            <row r="9"><c r="A9" t="str"><v>Footer</v></c></row>"#,
+        )?;
+        let opts = ImportOptions {
+            sheet: Some("表2".into()),
+            header: Some(5),
+            ..Default::default()
+        };
+        let mut events = Vec::new();
+        read_raw(f.path(), &opts, &mut |v| {
+            events.push(v);
+            Ok(())
+        })?;
+        assert_eq!(events.len(), 6);
+        assert!(matches!(&events[0],Input::Sheets(s) if s == &["表1","表2"]));
+        assert!(matches!(&events[1],Input::Header{names,..} if names == &["列1","列2","列3"]));
+        assert!(
+            matches!(&events[2],Input::Row{line:1,values} if values[0].as_deref()==Some("Report"))
+        );
+        assert!(
+            matches!(&events[3],Input::Row{line:5,values} if values==&[None,Some("Label".into()),None])
+        );
+        assert!(
+            matches!(&events[4],Input::Row{line:6,values} if values==&[Some("1".into()),None,Some("2".into())])
+        );
+        assert!(
+            matches!(&events[5],Input::Row{line:9,values} if values[0].as_deref()==Some("Footer"))
         );
         Ok(())
     }

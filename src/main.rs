@@ -4,12 +4,15 @@ mod engine;
 mod excel;
 mod export;
 mod grid;
+mod parts_ui;
+mod structure;
 #[derive(Clone, Debug)]
 pub struct ImportOptions {
     pub encoding: String,
     pub delimiter: Option<char>,
     pub header: Option<usize>,
     pub sheet: Option<String>,
+    pub strict: bool,
 }
 impl Default for ImportOptions {
     fn default() -> Self {
@@ -18,6 +21,7 @@ impl Default for ImportOptions {
             delimiter: None,
             header: Some(1),
             sheet: None,
+            strict: false,
         }
     }
 }

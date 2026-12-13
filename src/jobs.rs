@@ -18,13 +18,17 @@ pub struct Snapshot {
 pub enum Task {
     Import(PathBuf, ImportOptions),
     Query(Snapshot),
+    Inspect(Table, crate::structure::Part),
+    Region(Table, crate::structure::Part),
+    Locate(Table, u64),
     Unique(Snapshot, usize),
-    Compare(Snapshot, Snapshot, Vec<Mapping>, Vec<Mapping>),
+    Compare(Box<Snapshot>, Box<Snapshot>, Vec<Mapping>, Vec<Mapping>),
     Save(Snapshot, u64, crate::export::Destination, bool, bool),
 }
 pub enum Outcome {
-    Show(Snapshot, Page),
+    Show(Box<Snapshot>, Page),
     Saved(u64),
+    Preview(u64, u64, Vec<Row>),
 }
 enum Signal {
     Update(Notice),
@@ -105,6 +109,23 @@ impl Job {
                     }
                 }
                 Task::Query(s) => s,
+                Task::Region(raw, p) => {
+                    let table = w.region(&raw, &p)?;
+                    Snapshot {
+                        view: table.initial_view(),
+                        table,
+                    }
+                }
+                Task::Locate(table, line) => {
+                    let mut view = table.initial_view();
+                    view.size = view.size.min(table.page_limit());
+                    view.page = w.position(&table, line)? as usize / view.size;
+                    Snapshot { table, view }
+                }
+                Task::Inspect(raw, p) => {
+                    let (n, excluded, rows) = w.inspect(&raw, &p)?;
+                    return Ok(Outcome::Preview(n, excluded, rows));
+                }
                 Task::Unique(s, i) => {
                     let table = w.distinct(&s.table, &s.view, i)?;
                     let mut view = View::new(2);
@@ -141,7 +162,7 @@ impl Job {
             snapshot.view.size = snapshot.view.size.min(snapshot.table.page_limit());
             let page = w.page(&snapshot.table, &snapshot.view)?;
             w.check()?;
-            Ok(Outcome::Show(snapshot, page))
+            Ok(Outcome::Show(Box::new(snapshot), page))
         })();
         *self.handle.lock().unwrap() = None;
         let _ = self.tx.send(Signal::Done(outcome));
@@ -201,7 +222,10 @@ impl Queue {
         let (tx, messages) = mpsc::channel();
         let stop = Arc::new(Cancel::default());
         let handle = Handle::default();
-        let lane = if matches!(&task, Task::Query(_)) {
+        let lane = if matches!(
+            &task,
+            Task::Query(_) | Task::Region(..) | Task::Locate(..) | Task::Inspect(..)
+        ) {
             &self.queries
         } else {
             &self.tx

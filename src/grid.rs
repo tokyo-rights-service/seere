@@ -1,3 +1,4 @@
+use crate::structure::{Kind, Part};
 use eframe::egui;
 use egui::{Align2, Color32, FontId, Key, Pos2, Rect, Sense, Stroke, Ui, Vec2, pos2, vec2};
 
@@ -23,6 +24,8 @@ pub struct Grid {
     detail: bool,
     detail_start: usize,
     warn_copy: bool,
+    sections: Vec<Part>,
+    follow_cursor: bool,
 }
 
 fn value(row: &Row, column: usize) -> Option<&str> {
@@ -67,6 +70,66 @@ fn label(p: &egui::Painter, cell: Rect, s: &str, right: bool, color: Color32) {
     };
     let y = clip.center().y - galley.size().y / 2.0;
     p.with_clip_rect(clip).galley(pos2(x, y), galley, color);
+}
+
+fn section_mark(
+    ui: &mut Ui,
+    p: &egui::Painter,
+    cell: Rect,
+    part: &Part,
+    line: u64,
+    jump: Option<u64>,
+) {
+    let (tag, color) = match part.kind {
+        Kind::Data => ("表", PURPLE),
+        Kind::Metadata => ("付", Color32::from_rgb(31, 110, 104)),
+        Kind::Suspect => ("!", Color32::from_rgb(162, 79, 10)),
+        Kind::All => return,
+    };
+    let first = line == part.start;
+    let last = line == part.end;
+    let rail = cell.left() + 4.0;
+    let stroke = Stroke::new(2.0_f32, color);
+    p.line_segment([pos2(rail, cell.top()), pos2(rail, cell.bottom())], stroke);
+    for (boundary, y) in [(first, cell.top() + 1.0), (last, cell.bottom() - 2.0)] {
+        if boundary {
+            p.line_segment([pos2(rail, y), pos2(rail + 19.0, y)], stroke);
+        }
+    }
+    p.text(
+        pos2(rail + 11.0, cell.center().y),
+        Align2::CENTER_CENTER,
+        tag,
+        FontId::proportional(12.0),
+        color,
+    );
+    if jump.is_some() {
+        for x in [26.0, 30.0, 34.0] {
+            p.circle_filled(pos2(cell.left() + x, cell.top() + 2.0), 1.2, MUTED);
+        }
+    }
+    ui.interact(
+        cell.intersect(p.clip_rect()),
+        ui.id().with(("section", line)),
+        Sense::hover(),
+    )
+    .on_hover_ui(|ui| {
+        let boundary = match (first, last) {
+            (true, true) => "（1行のみ）",
+            (true, false) => "（先頭）",
+            (false, true) => "（末尾）",
+            _ => "",
+        };
+        ui.strong(format!("{}{boundary}", part.label));
+        ui.label(format!(
+            "元行 {}–{}　列 {}–{}",
+            part.start, part.end, part.first, part.last
+        ));
+        if let Some(prev) = jump {
+            ui.label(format!("直前の表示行からの変化　元行 {prev} → {line}"));
+            ui.weak("空行やセル内の改行のほか、絞り込みや並べ替えでも元行番号が飛びます。");
+        }
+    });
 }
 
 fn selected_bounds(a: Cell, b: Cell) -> (Cell, Cell) {
@@ -137,10 +200,36 @@ impl Grid {
         self.cursor
     }
 
+    /// Only the full source view has an overlay. The detected ranges are
+    /// disjoint and ordered by source line, independently of the view order.
+    pub fn set_sections(&mut self, parts: &[Part]) {
+        self.sections = parts
+            .iter()
+            .filter(|p| p.kind != Kind::All)
+            .cloned()
+            .collect();
+        self.sections.sort_by_key(|p| p.start);
+    }
+
+    fn section_at(&self, line: u64) -> Option<&Part> {
+        let idx = self.sections.partition_point(|part| part.end < line);
+        self.sections.get(idx).filter(|part| part.start <= line)
+    }
+
+    /// Focus a zero-based cell on the loaded page. Scroll after column widths
+    /// and the actual viewport (including any footer) are known.
+    pub fn focus_row(&mut self, row: usize, col: usize) {
+        self.anchor = Some((row, col));
+        self.cursor = self.anchor;
+        self.detail = false;
+        self.follow_cursor = true;
+    }
+
     pub fn reset(&mut self) {
         let widths = std::mem::take(&mut self.widths);
         *self = Self {
             widths,
+            sections: std::mem::take(&mut self.sections),
             ..Self::default()
         };
     }
@@ -157,7 +246,13 @@ impl Grid {
         let (frame, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
         let p = ui.painter_at(frame);
         p.rect_filled(frame, 0.0, Color32::WHITE);
-        if names.is_empty() || frame.width() < GUTTER + 24.0 || frame.height() < HEADER + ROW {
+        let gutter_width = if self.sections.is_empty() {
+            GUTTER
+        } else {
+            GUTTER + 32.0
+        };
+        if names.is_empty() || frame.width() < gutter_width + 24.0 || frame.height() < HEADER + ROW
+        {
             return;
         }
         *selected = (*selected).min(names.len() - 1);
@@ -184,7 +279,7 @@ impl Grid {
             0.0
         };
         let body = Rect::from_min_max(
-            frame.min + vec2(GUTTER, HEADER),
+            frame.min + vec2(gutter_width, HEADER),
             frame.max - vec2(0.0, footer_height),
         );
         let size = vec2(edges[names.len()], rows.len() as f32 * ROW);
@@ -260,7 +355,17 @@ impl Grid {
         {
             self.select(cell, true, selected);
         }
-        if response.has_focus() && !rows.is_empty() && !self.detail {
+        if std::mem::take(&mut self.follow_cursor)
+            && let Some((r, c)) = self.cursor
+        {
+            *selected = c;
+            let available = visible.size();
+            let target = vec2(edges[c], r as f32 * ROW);
+            let padding = (available - vec2(self.widths[c], ROW)).max(Vec2::ZERO) * 0.5;
+            self.offset = (target - padding).clamp(Vec2::ZERO, (size - available).max(Vec2::ZERO));
+            response.request_focus();
+            ui.ctx().request_repaint();
+        } else if response.has_focus() && !rows.is_empty() && !self.detail {
             ui.memory_mut(|m| {
                 m.set_focus_lock_filter(
                     response.id,
@@ -293,8 +398,14 @@ impl Grid {
             0.0,
             PAPER,
         );
-        let gutter = |y, h| Rect::from_min_size(pos2(frame.left(), y), vec2(GUTTER, h));
-        label(&p, gutter(head.top(), HEADER), "元行", true, MUTED);
+        let gutter = |y, h| Rect::from_min_size(pos2(frame.left(), y), vec2(gutter_width, h));
+        let gutter_header = gutter(head.top(), HEADER);
+        label(&p, gutter_header, "元行", true, MUTED);
+        if !self.sections.is_empty() {
+            label(&p, gutter_header, "区間", false, MUTED);
+            ui.interact(gutter_header, ui.id().with("sections"), Sense::hover())
+                .on_hover_text("表＝明細表　付＝付帯情報　!＝要確認\n上下の線は元の区間の先頭・末尾、点は直前の表示行から元行番号が連続していない箇所です。");
+        }
         if footer_height > 0.0 {
             label(&p, gutter(foot.top(), footer_height), "集計", true, PURPLE);
         }
@@ -313,7 +424,18 @@ impl Grid {
             if self.cursor.is_some_and(|c| c.0 == r) {
                 left.rect_filled(number, 0.0, LIGHT);
             }
-            label(&left, number, &row.0.to_string(), true, MUTED);
+            if let Some(part) = self.section_at(row.0) {
+                // Gaps between displayed source numbers may also come from
+                // quoted newlines, filtering or sorting. Never infer blank rows.
+                let jump = r
+                    .checked_sub(1)
+                    .map(|prev| rows[prev].0)
+                    .filter(|prev| prev.checked_add(1) != Some(row.0));
+                section_mark(ui, &left, number, part, row.0, jump);
+            }
+            let mut digits = number;
+            digits.min.x = digits.max.x - GUTTER;
+            label(&left, digits, &row.0.to_string(), true, MUTED);
             left.line_segment([number.left_bottom(), number.right_bottom()], line);
             cells.line_segment([rect.left_bottom(), rect.right_bottom()], line);
         }
@@ -620,6 +742,64 @@ mod tests {
         assert_eq!(grid.cursor, Some((0, 1)));
         grid.reset();
         assert!(grid.cursor.is_none());
+    }
+
+    #[test]
+    fn original_line_overlay_survives_reset_and_follow_uses_both_axes() {
+        let mut grid = Grid::default();
+        let data = Part {
+            label: "表1".into(),
+            start: 5,
+            end: 1200,
+            first: 1,
+            last: 40,
+            headers: 1,
+            exclude: None,
+            kind: Kind::Data,
+        };
+        let info = Part {
+            label: "付帯情報1".into(),
+            start: 1,
+            end: 2,
+            headers: 0,
+            kind: Kind::Metadata,
+            ..data.clone()
+        };
+        let all = Part {
+            start: 1,
+            kind: Kind::All,
+            ..data.clone()
+        };
+        grid.set_sections(&[data.clone(), all, info.clone()]);
+        grid.reset();
+        assert_eq!(grid.section_at(5), Some(&data));
+        assert_eq!(grid.section_at(1200), Some(&data));
+        assert_eq!(grid.section_at(3), None);
+        assert_eq!(grid.section_at(2), Some(&info));
+
+        let ctx = egui::Context::default();
+        let names = vec![String::new(); 40];
+        // Reversed source order and skipped numbers, as in a sorted filter.
+        let rows: Vec<Row> = (1..=1200).rev().step_by(2).map(|i| (i, vec![])).collect();
+        let mut selected = 0;
+        grid.focus_row(599, 39);
+        for _ in 0..3 {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(640., 480.))),
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    grid.show(ui, &names, &rows, &[], &mut selected, &[]);
+                });
+            });
+        }
+        assert_eq!(grid.cursor(), Some((599, 39)));
+        assert_eq!(selected, 39);
+        assert!((40.0 * 165.0 - 640.0..=39.0 * 165.0).contains(&grid.offset.x));
+        assert!((600.0 * ROW - 480.0..=599.0 * ROW).contains(&grid.offset.y));
+        grid.set_sections(&[]);
+        assert_eq!(grid.section_at(2), None);
     }
 
     #[test]

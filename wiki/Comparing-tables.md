@@ -1,6 +1,6 @@
 # Comparing tables
 
-Use **集計して比較** (Group and compare) when the order, names or number of rows differ. seere groups each table independently, then matches groups using the keys you choose. Each input includes **all rows matching that tab's current filters**.
+Use **集計して比較** (Group and compare) when the order, names or number of rows differ. seere groups each table independently, then matches groups using the keys you choose. Each input includes **all rows matching that table's current filters**. You can choose two data tables in one file, including tables from different worksheets you have already opened. Check the source ranges and match columns by meaning before running the comparison.
 
 ## Compare the examples
 

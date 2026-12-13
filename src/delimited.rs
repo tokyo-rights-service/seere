@@ -1,4 +1,4 @@
-//! Delimited text import: one strict, bounded parser for both preview and import.
+//! Bounded delimited text reader shared by strict and multi-table import.
 use crate::{ImportOptions, Input};
 use anyhow::{Context, Result, bail, ensure};
 use encoding_rs::{DecoderResult, Encoding, SHIFT_JIS, UTF_8, UTF_16BE, UTF_16LE};
@@ -30,7 +30,7 @@ fn charset(sample: &[u8], requested: &str) -> Result<(&'static Encoding, usize)>
 
     // ASCII punctuation in BOM-less UTF-16 has a zero byte on a consistent side.
     let mut zero = [0_usize; 2];
-    for pair in sample.chunks_exact(2) {
+    for pair in sample.as_chunks::<2>().0 {
         for i in 0..2 {
             if pair[i] == 0 && pair[1 - i].is_ascii() && pair[1 - i] != 0 {
                 zero[i] += 1;
@@ -58,18 +58,21 @@ fn charset(sample: &[u8], requested: &str) -> Result<(&'static Encoding, usize)>
     Ok((enc, 0))
 }
 
-// Count separators outside quotes. Prefer the extension for equally stable candidates.
+// Count separators outside quotes. With no fixed header, leading titles and
+// metadata may differ from the main table. Score the most common nonzero
+// separator count in a bounded sample, then use coverage and extension.
 fn infer_delimiter(sample: &str, fallback: char, header: Option<usize>) -> char {
-    let mut best = (0, false, 0);
+    const SAMPLE_ROWS: usize = 64;
+    let mut best = (0, 0, false, 0);
     let mut delimiter = fallback;
     for candidate in [',', '\t', ';', '|'] {
-        let mut counts = Vec::with_capacity(32);
+        let mut counts = Vec::with_capacity(SAMPLE_ROWS);
         let (mut quoted, mut populated, mut count) = (false, false, 0);
         for ch in sample.chars() {
             if !quoted && matches!(ch, '\r' | '\n') {
                 if populated {
                     counts.push(count);
-                    if counts.len() == 32 {
+                    if counts.len() == SAMPLE_ROWS {
                         break;
                     }
                     populated = false;
@@ -84,15 +87,28 @@ fn infer_delimiter(sample: &str, fallback: char, header: Option<usize>) -> char 
                 }
             }
         }
-        if populated && !quoted && counts.len() < 32 {
+        if populated && !quoted && counts.len() < SAMPLE_ROWS {
             counts.push(count);
         }
         let start = header.unwrap_or(1).saturating_sub(1);
-        let body = counts.get(start..).unwrap_or_default();
-        let width = body.first().copied().unwrap_or(0);
+        let body = counts.get_mut(start..).unwrap_or_default();
+        let width = if header.is_some() {
+            body.first().copied().unwrap_or(0)
+        } else {
+            body.sort_unstable();
+            body.chunk_by(|a, b| a == b)
+                .filter(|group| group[0] > 0)
+                .max_by_key(|group| group.len())
+                .map_or(0, |group| group[0])
+        };
         if width > 0 {
+            // A common thousands separator can be more regular than the
+            // real delimiter across blocks. Give coverage equal weight.
+            let consistent = body.iter().filter(|&&n| n == width).count();
+            let coverage = body.iter().filter(|&&n| n > 0).count();
             let score = (
-                body.iter().filter(|&&n| n == width).count(),
+                consistent + coverage,
+                coverage,
                 candidate == fallback,
                 width,
             );
@@ -116,6 +132,7 @@ enum State {
 struct Records<'a> {
     emit: &'a mut dyn FnMut(Input) -> Result<()>,
     header: Option<usize>,
+    raw: bool,
     format: String,
     delimiter: char,
     width: Option<usize>,
@@ -159,13 +176,22 @@ impl Records<'_> {
             return Ok(());
         }
         if let Some(width) = self.width {
-            ensure!(
-                values.len() == width,
-                "{}行目の列数が一致しません（想定 {} 列、実際 {} 列）。",
-                self.start,
-                width,
-                values.len()
-            );
+            if self.raw {
+                // Widen the backing store before emitting the row. Keep each
+                // record at its actual width for structure detection.
+                if values.len() > width {
+                    (self.emit)(Input::Widen(values.len()))?;
+                    self.width = Some(values.len());
+                }
+            } else {
+                ensure!(
+                    values.len() == width,
+                    "{}行目の列数が一致しません（想定 {} 列、実際 {} 列）。",
+                    self.start,
+                    width,
+                    values.len()
+                );
+            }
         } else {
             self.width = Some(values.len());
             let format = std::mem::take(&mut self.format);
@@ -233,10 +259,26 @@ pub fn read(
     options: &ImportOptions,
     emit: &mut dyn FnMut(Input) -> Result<()>,
 ) -> Result<()> {
-    ensure!(
-        options.header != Some(0),
-        "見出し行は1以上で指定してください。"
-    );
+    read_impl(path, options, emit, false)
+}
+
+/// Keep every nonblank logical record, including headers and trailers.
+pub fn read_raw(
+    path: &Path,
+    options: &ImportOptions,
+    emit: &mut dyn FnMut(Input) -> Result<()>,
+) -> Result<()> {
+    read_impl(path, options, emit, true)
+}
+
+fn read_impl(
+    path: &Path,
+    options: &ImportOptions,
+    emit: &mut dyn FnMut(Input) -> Result<()>,
+    raw: bool,
+) -> Result<()> {
+    let header = if raw { None } else { options.header };
+    ensure!(header != Some(0), "見出し行は1以上で指定してください。");
     ensure!(
         !matches!(options.delimiter, Some('"' | '\r' | '\n')),
         "区切り文字に引用符や改行は使えません。"
@@ -259,7 +301,8 @@ pub fn read(
     };
     let mut parser = Records {
         emit,
-        header: options.header,
+        header,
+        raw,
         format: String::new(),
         delimiter: fallback,
         width: None,
@@ -281,7 +324,7 @@ pub fn read(
         if offset == 0 && parser.record == 0 && parser.format.is_empty() {
             parser.delimiter = options
                 .delimiter
-                .unwrap_or_else(|| infer_delimiter(&text, fallback, options.header));
+                .unwrap_or_else(|| infer_delimiter(&text, fallback, header));
             let sep = match parser.delimiter {
                 '\t' => "タブ".to_string(),
                 c => c.to_string(),
@@ -448,6 +491,73 @@ mod tests {
         let s = format!("a\n{} \r\nb", "x".repeat(CHUNK - 4));
         let events = parse(s.as_bytes(), standard())?;
         assert!(matches!(&events[2], Input::Row { line: 3, .. }));
+        Ok(())
+    }
+
+    #[test]
+    fn raw_keeps_headers_widths_and_physical_positions() -> Result<()> {
+        let mut file = NamedTempFile::new()?;
+        file.write_all(b"title\r\nkey\tvalue\r\n\r\nname\tamount\tcomment\r\n\"abc\r\ndef\"\t123\t\r\ncount\t1\r\nend")?;
+        let mut widths = Vec::new();
+        let mut rows = Vec::new();
+        read_raw(
+            file.path(),
+            &ImportOptions {
+                header: Some(4),
+                ..standard()
+            },
+            &mut |event| {
+                match event {
+                    Input::Header { names, format } => {
+                        assert_eq!(names, ["列1"]);
+                        assert!(format.contains("タブ"));
+                        widths.push(names.len());
+                    }
+                    Input::Widen(width) => widths.push(width),
+                    Input::Row { line, values } => rows.push((line, values)),
+                    Input::Sheets(_) => panic!("unexpected sheet"),
+                }
+                Ok(())
+            },
+        )?;
+        assert_eq!(widths, [1, 2, 3]);
+        assert_eq!(
+            rows.iter()
+                .map(|(line, values)| (*line, values.len()))
+                .collect::<Vec<_>>(),
+            [(1, 1), (2, 2), (4, 3), (5, 3), (7, 2), (8, 1)]
+        );
+        assert_eq!(rows[3].1[0].as_deref(), Some("abc\r\ndef"));
+        assert_eq!(rows[3].1[2].as_deref(), Some(""));
+        Ok(())
+    }
+
+    #[test]
+    fn inferred_separator_ignores_leading_title_and_embedded_quotes() {
+        assert_eq!(
+            infer_delimiter("Title\nm,x\na;b;c\n1;2;\"p,q\"\n3;4;5", ',', None),
+            ';'
+        );
+        assert_eq!(
+            infer_delimiter("Title\nA|B\n1|2\nx|y|z\n3|4|5", '\t', None),
+            '|'
+        );
+    }
+
+    #[test]
+    fn raw_width_changes_do_not_hide_parse_errors() -> Result<()> {
+        let mut file = NamedTempFile::new()?;
+        file.write_all(b"head\na,b\n1,\"broken\n")?;
+        let e = read_raw(file.path(), &standard(), &mut |_| Ok(())).unwrap_err();
+        assert!(e.to_string().contains("3行目"));
+        let e = read_raw(file.path(), &standard(), &mut |event| {
+            if matches!(event, Input::Widen(_)) {
+                bail!("cancel");
+            }
+            Ok(())
+        })
+        .unwrap_err();
+        assert_eq!(e.to_string(), "cancel");
         Ok(())
     }
 

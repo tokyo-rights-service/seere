@@ -1,6 +1,8 @@
+mod tables;
 use crate::{ImportOptions, compare_ui::CompareUi, engine::*, grid::Grid, jobs::*, welcome};
 use eframe::egui::{self, Align, Button, Color32, ComboBox, Context, Key, Layout, RichText, Ui};
 use std::path::PathBuf;
+use tables::FileTables;
 
 #[path = "update_ui.rs"]
 mod update_ui;
@@ -54,11 +56,16 @@ fn setup(ctx: &Context) {
 
 type Origins = Vec<(String, Snapshot, Vec<(usize, bool)>)>;
 struct Tab {
+    dataset: u64,
     id: u64,
     title: String,
     path: Option<PathBuf>,
     inputs: Vec<PathBuf>,
     opts: ImportOptions,
+    imported: ImportOptions,
+    tables: FileTables,
+    siblings: Vec<Tab>,
+    sheet: Option<String>,
     settings: bool,
     current: Option<Snapshot>,
     pending: Option<Pending>,
@@ -91,10 +98,15 @@ impl Tab {
     fn new(id: u64, title: String) -> Self {
         Self {
             id,
+            dataset: tables::next_key(),
             title,
             path: None,
             inputs: vec![],
             opts: ImportOptions::default(),
+            imported: Default::default(),
+            tables: Default::default(),
+            siblings: vec![],
+            sheet: None,
             settings: false,
             current: None,
             pending: None,
@@ -116,9 +128,14 @@ impl Tab {
     fn run(&mut self, queue: &Queue, ctx: &Context, task: Task) {
         // Remember the inputs before queueing. The original tab can be closed
         // before a duplicate, drill-down, or comparison has finished loading.
+        if let Task::Import(_, opts) = &task {
+            self.imported = opts.clone();
+            self.sheet = opts.sheet.clone();
+        }
         if self.inputs.is_empty() {
             self.inputs = match &task {
                 Task::Import(p, _) => vec![p.clone()],
+                Task::Region(t, _) | Task::Inspect(t, _) | Task::Locate(t, _) => t.source.clone(),
                 Task::Compare(a, b, ..) => a
                     .table
                     .source
@@ -143,7 +160,12 @@ impl Tab {
     fn poll(&mut self) {
         let Some(job) = &self.pending else { return };
         let outcome = job.poll(|n| match n {
-            Notice::Sheets(names) => self.sheets = names,
+            Notice::Sheets(names) => {
+                if self.sheet.is_none() {
+                    self.sheet = names.first().cloned();
+                }
+                self.sheets = names;
+            }
             Notice::Preview(names, rows, fmt) => {
                 self.fmt = fmt;
                 self.preview = names;
@@ -157,14 +179,14 @@ impl Tab {
             self.pending = None;
             self.status.clear();
             match result {
-                Ok(Outcome::Show(s, page)) if !cancelled => {
+                Ok(Outcome::Show(mut s, page)) if !cancelled => {
+                    self.commit(&mut s, &page);
                     self.fmt = s.table.format.clone();
                     self.sheets = s.table.sheets.clone();
                     self.preview.clear();
                     self.jump = s.view.page + 1;
-                    self.current = Some(s);
+                    self.current = Some(*s);
                     self.page = page;
-                    self.grid.reset();
                     self.edit_col = usize::MAX;
                 }
                 Ok(Outcome::Saved(n)) => self.status = format!("{n} 行を出力しました"),
@@ -177,6 +199,7 @@ impl Tab {
                 }
                 _ => {}
             }
+            self.stop_switch();
             if self.current.is_none() {
                 self.page = Page::default();
                 self.preview.clear();
@@ -244,12 +267,27 @@ impl Tab {
                         }
                     });
             }
-            let mut header = self.opts.header.is_some();
-            if ui.checkbox(&mut header, "見出しあり").changed() {
-                self.opts.header = header.then_some(1);
+            let mut auto = !self.opts.strict && self.opts.header == Some(1);
+            if ui
+                .checkbox(&mut auto, "表を自動判定")
+                .on_hover_text(
+                    "オフで単一表として読み込みます。区切りテキストは列数を厳密に確認します",
+                )
+                .changed()
+            {
+                self.opts.strict = !auto;
+                if auto {
+                    self.opts.header = Some(1);
+                }
             }
-            if let Some(h) = &mut self.opts.header {
-                ui.add(egui::DragValue::new(h).range(1..=1_048_576).suffix(" 行目"));
+            if !auto {
+                let mut header = self.opts.header.is_some();
+                if ui.checkbox(&mut header, "見出しあり").changed() {
+                    self.opts.header = header.then_some(1);
+                }
+                if let Some(h) = &mut self.opts.header {
+                    ui.add(egui::DragValue::new(h).range(1..=1_048_576).suffix(" 行目"));
+                }
             }
             reload = ui.add(primary("新しいタブで開く")).clicked();
         });
@@ -258,7 +296,10 @@ impl Tab {
 }
 
 enum Action {
-    New(String, Task, Origins),
+    Parts(crate::parts_ui::Action),
+    Sheet(String),
+    Locate(u64, usize),
+    New(String, Box<Task>, Origins),
     Reload(PathBuf, ImportOptions),
     Change(View),
     Duplicate,
@@ -349,7 +390,7 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
         if ui.button("値の一覧").clicked() {
             a = Some(Action::New(
                 format!("一覧 · {}", s.table.names[i]),
-                Task::Unique(s.clone(), i),
+                Box::new(Task::Unique(s.clone(), i)),
                 vec![("該当行".into(), s.clone(), vec![(i, c.numeric)])],
             ));
         }
@@ -372,7 +413,7 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
             v.order.clear();
             change = true;
         }
-        if ui.button("タブを複製").clicked() {
+        if ui.button("表示中の表を複製").clicked() {
             a = Some(Action::Duplicate);
         }
     });
@@ -432,7 +473,7 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
                     }
                     a = Some(Action::New(
                         format!("明細 · {label}"),
-                        Task::Query(snapshot),
+                        Box::new(Task::Query(snapshot)),
                         vec![],
                     ));
                 }
@@ -601,12 +642,19 @@ impl App {
             }
         }
         if self.comparing {
-            let choices = self
+            let sources = self
                 .tabs
                 .iter()
-                .filter(|t| t.pending.is_none())
-                .filter_map(|t| {
-                    let s = t.current.as_ref()?;
+                .flat_map(|t| std::iter::once(t).chain(&t.siblings))
+                .flat_map(Tab::sources)
+                .collect::<Vec<_>>();
+            let active = self
+                .index()
+                .map(|i| self.tabs[i].table_key())
+                .unwrap_or(self.active);
+            let choices = sources
+                .iter()
+                .map(|(id, label, s, count)| {
                     let mut terms = s
                         .view
                         .cols
@@ -626,30 +674,30 @@ impl App {
                     } else {
                         terms.join(" / ")
                     };
-                    Some((
-                        t.id,
-                        format!("{} · {}  {}件  {}", t.id, t.title, t.page.count, scope),
-                        t.current.as_ref()?.table.names.clone(),
-                    ))
+                    (
+                        *id,
+                        format!("{label}  {count}件  {scope}"),
+                        s.table.names.clone(),
+                    )
                 })
                 .collect::<Vec<_>>();
             if let Some((left, right, keys, metrics)) =
                 self.compare
-                    .show(ctx, &mut self.comparing, &choices, self.active)
+                    .show(ctx, &mut self.comparing, &choices, active)
             {
-                let find = |id| self.tabs.iter().find(|t| t.id == id).unwrap();
+                let find = |id| sources.iter().find(|x| x.0 == id).unwrap();
                 let l = find(left);
                 let r = find(right);
-                let a = l.current.clone().unwrap();
-                let b = r.current.clone().unwrap();
+                let a = l.2.clone();
+                let b = r.2.clone();
                 let origins = vec![
                     (
-                        format!("左 · {}", l.title),
+                        format!("左 · {}", l.1),
                         a.clone(),
                         keys.iter().map(|m| (m.left, m.numeric)).collect(),
                     ),
                     (
-                        format!("右 · {}", r.title),
+                        format!("右 · {}", r.1),
                         b.clone(),
                         keys.iter().map(|m| (m.right, m.numeric)).collect(),
                     ),
@@ -657,7 +705,7 @@ impl App {
                 self.create(
                     ctx,
                     "集計比較".into(),
-                    Task::Compare(a, b, keys, metrics),
+                    Task::Compare(Box::new(a), Box::new(b), keys, metrics),
                     origins,
                 );
             }
@@ -673,11 +721,12 @@ impl App {
                 return;
             };
             let mut save = None;
+            let scope = t.scope_label();
             egui::Modal::new("export".into()).show(ctx, |ui| {
                 ui.heading("抽出結果を出力");
                 ui.label(format!(
                     "{}    {} 件  /  {} 列",
-                    t.title,
+                    scope,
                     t.page.count,
                     snapshot.table.names.len()
                 ));
@@ -693,34 +742,32 @@ impl App {
                         if ui
                             .add(primary(&format!("{} を保存", ext.to_uppercase())))
                             .clicked()
-                        {
-                            if let Some(path) = rfd::FileDialog::new()
+                            && let Some(path) = rfd::FileDialog::new()
                                 .add_filter(ext, &[ext])
                                 .set_file_name(format!("seere.{ext}"))
                                 .save_file()
-                            {
-                                let selected = path.with_extension(ext);
-                                let p = match crate::export::Destination::capture(&selected) {
-                                    Ok(p) => p,
-                                    Err(e) => {
-                                        t.error = format!("{e:#}");
-                                        self.saving = false;
-                                        return;
-                                    }
-                                };
-                                if !p.exists()
-                                    || rfd::MessageDialog::new()
-                                        .set_title("上書き確認")
-                                        .set_description(format!(
-                                            "{} を置き換えますか？",
-                                            p.path().display()
-                                        ))
-                                        .set_buttons(rfd::MessageButtons::YesNo)
-                                        .show()
-                                        == rfd::MessageDialogResult::Yes
-                                {
-                                    save = Some(p);
+                        {
+                            let selected = path.with_extension(ext);
+                            let p = match crate::export::Destination::capture(&selected) {
+                                Ok(p) => p,
+                                Err(e) => {
+                                    t.error = format!("{e:#}");
+                                    self.saving = false;
+                                    return;
                                 }
+                            };
+                            if !p.exists()
+                                || rfd::MessageDialog::new()
+                                    .set_title("上書き確認")
+                                    .set_description(format!(
+                                        "{} を置き換えますか？",
+                                        p.path().display()
+                                    ))
+                                    .set_buttons(rfd::MessageButtons::YesNo)
+                                    .show()
+                                    == rfd::MessageDialogResult::Yes
+                            {
+                                save = Some(p);
                             }
                         }
                     }
@@ -746,9 +793,10 @@ impl eframe::App for App {
         for t in &mut self.tabs {
             t.poll();
         }
-        let mut picker = !self.updates.visible()
-            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::O));
-        let mut close = (!self.updates.visible()
+        let shortcuts = !self.updates.visible() && !self.tabs.iter().any(|t| t.tables.ui.visible());
+        let mut picker =
+            shortcuts && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::O));
+        let mut close = (shortcuts
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::W)))
         .then_some(self.active);
         for f in ctx.input(|i| i.raw.dropped_files.clone()) {
@@ -759,8 +807,9 @@ impl eframe::App for App {
         let can_compare = self
             .tabs
             .iter()
-            .filter(|t| t.pending.is_none() && t.current.is_some())
-            .count()
+            .flat_map(|t| std::iter::once(t).chain(&t.siblings))
+            .map(Tab::comparable)
+            .sum::<usize>()
             >= 2;
         egui::TopBottomPanel::top("header").show(ctx, |ui| {
             ui.add_space(5.);
@@ -773,7 +822,7 @@ impl eframe::App for App {
                 }
                 if ui
                     .add_enabled(can_compare, Button::new("集計して比較"))
-                    .on_disabled_hover_text("取り込み済みのタブが2つ必要です")
+                    .on_disabled_hover_text("読み込み済みの表が2つ必要です")
                     .clicked()
                 {
                     self.comparing = true;
@@ -837,16 +886,16 @@ impl eframe::App for App {
                     });
             }
         });
-        if let Some(id) = close {
-            if let Some(i) = self.tabs.iter().position(|t| t.id == id) {
-                self.tabs.remove(i);
-                if id == self.active {
-                    self.active = self
-                        .tabs
-                        .get(i)
-                        .or_else(|| self.tabs.last())
-                        .map_or(0, |t| t.id);
-                }
+        if let Some(id) = close
+            && let Some(i) = self.tabs.iter().position(|t| t.id == id)
+        {
+            self.tabs.remove(i);
+            if id == self.active {
+                self.active = self
+                    .tabs
+                    .get(i)
+                    .or_else(|| self.tabs.last())
+                    .map_or(0, |t| t.id);
             }
         }
         if self.tabs.is_empty() {
@@ -856,7 +905,7 @@ impl eframe::App for App {
         if let Some(idx) = self.index() {
             let t = &mut self.tabs[idx];
             let ready = t.pending.is_none();
-            let key = t.id;
+            let key = (t.id, t.table_key());
             if let Some(s) = t.current.clone() {
                 egui::TopBottomPanel::bottom("page").show(ctx, |ui| {
                     ui.add_enabled_ui(ready, |ui| {
@@ -871,6 +920,25 @@ impl eframe::App for App {
                             && ui.add_enabled(ready, Button::new("読込設定")).clicked()
                         {
                             t.settings = !t.settings;
+                        }
+                        if t.sheets.len() > 1 {
+                            ui.add_enabled_ui(ready, |ui| {
+                                ComboBox::from_id_salt("current_sheet")
+                                    .selected_text(t.sheet.as_deref().unwrap_or("シート"))
+                                    .show_ui(ui, |ui| {
+                                        for name in &t.sheets {
+                                            let active = t.sheet.as_ref() == Some(name);
+                                            if ui.selectable_label(active, name).clicked()
+                                                && !active
+                                            {
+                                                action = Some(Action::Sheet(name.clone()));
+                                            }
+                                        }
+                                    });
+                            });
+                        }
+                        if ready && let Some(a) = t.original(ui) {
+                            action = Some(a);
                         }
                         ui.label(RichText::new(&t.fmt).color(GRAY));
                         if !t.status.is_empty() {
@@ -897,6 +965,9 @@ impl eframe::App for App {
                     }
                     if t.settings && t.settings(ui) {
                         action = Some(Action::Reload(t.path.clone().unwrap(), t.opts.clone()));
+                    }
+                    if let Some(a) = t.tables.show(ui, !ready, &self.queue) {
+                        action = Some(a);
                     }
                     let mut numeric = vec![];
                     if let Some(s) = t.current.clone() {
@@ -926,6 +997,9 @@ impl eframe::App for App {
             });
             if let Some(a) = action {
                 match a {
+                    Action::Sheet(name) => t.select_sheet(&self.queue, ctx, name),
+                    Action::Locate(line, c) => t.locate(&self.queue, ctx, line, c),
+                    Action::Parts(a) => t.switch(&self.queue, ctx, a),
                     Action::Change(view) => {
                         let mut s = t.current.clone().unwrap();
                         s.view = view;
@@ -937,7 +1011,7 @@ impl eframe::App for App {
                         let origins = t.origins.clone();
                         self.create(ctx, title, Task::Query(source), origins);
                     }
-                    Action::New(title, task, origins) => self.create(ctx, title, task, origins),
+                    Action::New(title, task, origins) => self.create(ctx, title, *task, origins),
                     Action::Reload(path, opts) => self.open(ctx, path, opts),
                 }
             }
@@ -963,7 +1037,10 @@ impl eframe::App for App {
                     || self.saving
                     || self.comparing
                     || self.open_by_path
-                    || self.tabs.iter().any(|tab| tab.pending.is_some()),
+                    || self
+                        .tabs
+                        .iter()
+                        .any(|tab| tab.pending.is_some() || tab.tables.ui.visible()),
             },
         );
     }

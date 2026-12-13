@@ -88,7 +88,7 @@ impl CompareUi {
                 ui.set_width(width);
                 ui.spacing_mut().item_spacing = vec2(8., 8.);
                 ui.heading(RichText::new("集計して比較").color(PURPLE));
-                ui.label("各タブで現在抽出している全行を集計します。差は「右 − 左」です。");
+                ui.label("各表で現在抽出している全行を集計します。差は「右 − 左」です。");
                 ui.separator();
                 let index = |id| tables.iter().position(|item| item.0 == id);
                 let left_index = self
@@ -97,7 +97,7 @@ impl CompareUi {
                     .or_else(|| index(active))
                     .unwrap_or(0);
                 let Some(first) = tables.get(left_index) else {
-                    ui.label("取り込みが完了したタブが2つ必要です。");
+                    ui.label("取り込みが完了した表が2つ必要です。");
                     cancel = ui.button("閉じる").clicked();
                     return;
                 };

@@ -2,7 +2,7 @@
 
 ## Why are totals or comparison unavailable?
 
-A preview shows only part of a table. Wait for import to finish and check for errors on the tab. **合計** (Sum) is available for numeric columns. **集計して比較** (Group and compare) needs two completed tabs. If the first attempt failed, adjust [import settings](Opening-files.md) and reopen the file in a new tab.
+A preview shows only part of a table. Wait for import to finish and check for errors on the tab. **合計** (Sum) is available for numeric columns. **集計して比較** (Group and compare) needs two loaded tables, which can be in the same file. If the first attempt failed, adjust [import settings](Opening-files.md) and reopen the file in a new tab.
 
 ## Why did a column stay in text mode?
 
