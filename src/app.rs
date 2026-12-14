@@ -1,4 +1,5 @@
 mod tables;
+use crate::headings::Headings;
 use crate::{ImportOptions, compare_ui::CompareUi, engine::*, grid::Grid, jobs::*, welcome};
 use eframe::egui::{self, Align, Button, Color32, ComboBox, Context, Key, Layout, RichText, Ui};
 use std::path::PathBuf;
@@ -364,7 +365,8 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
     }
     let mut change = false;
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(format!("列 {}", i + 1)).color(GRAY));
+        let position = Headings::from(&s.table).position(i);
+        ui.label(RichText::new(format!("列 {position}")).color(GRAY));
         ui.add(
             egui::Label::new(RichText::new(&s.table.names[i]).strong().color(PURPLE)).truncate(),
         )
@@ -978,15 +980,18 @@ impl eframe::App for App {
                         });
                         numeric = s.view.cols.iter().map(|c| c.numeric).collect();
                     }
-                    let names = t
-                        .current
-                        .as_ref()
-                        .map(|s| &s.table.names)
-                        .unwrap_or(&t.preview);
-                    if !names.is_empty() {
+                    let headings = t.current.as_ref().map_or(
+                        Headings {
+                            names: &t.preview,
+                            first: 1,
+                            excel: !t.sheets.is_empty(),
+                        },
+                        |s| Headings::from(&s.table),
+                    );
+                    if !headings.names.is_empty() {
                         t.grid.show(
                             ui,
-                            names,
+                            headings,
                             &t.page.rows,
                             &numeric,
                             &mut t.selected,

@@ -1,6 +1,7 @@
 //! File-local table picker and non-destructive range editor.
 use crate::{
     engine::Row,
+    headings::{Headings, letters},
     structure::{Kind, Part},
 };
 use eframe::egui::{self, Button, Color32, DragValue, RichText, Ui};
@@ -57,15 +58,6 @@ fn clipped(s: &str, limit: usize) -> String {
         text.push('…');
     }
     text
-}
-fn letters(mut n: usize) -> String {
-    let mut result = String::new();
-    while n > 0 {
-        n -= 1;
-        result.insert(0, (b'A' + (n % 26) as u8) as char);
-        n /= 26;
-    }
-    result
 }
 
 fn location(p: &Part) -> String {
@@ -231,7 +223,7 @@ impl PartsUi {
         draft: &Part,
         total: u64,
         excluded: u64,
-        names: &[String],
+        headings: Headings<'_>,
         rows: &[Row],
     ) {
         if !self.draft().is_some_and(|p| same_range(p, draft)) {
@@ -239,14 +231,15 @@ impl PartsUi {
         }
         let mut cells = Vec::new();
         let first = draft.first.max(1);
-        let last = draft.last.min(names.len()).min(first + 7);
+        let last = draft.last.min(headings.names.len()).min(first + 7);
         let cols = first..=last;
         cells.push(
             std::iter::once("元行".to_owned())
-                .chain(
-                    cols.clone()
-                        .map(|i| format!("{} · {}", letters(i), clipped(&names[i - 1], 10))),
-                )
+                .chain(cols.clone().map(|i| {
+                    let position = headings.position(i - 1);
+                    let name = clipped(&headings.names[i - 1], 10);
+                    format!("{position} · {name}")
+                }))
                 .collect(),
         );
         for (index, (line, values)) in rows.iter().take(4).enumerate() {
@@ -671,7 +664,11 @@ mod tests {
                     &part(),
                     8,
                     5,
-                    &std::array::from_fn::<_, 5, _>(|_| "name".into()),
+                    Headings {
+                        names: &std::array::from_fn::<_, 5, _>(|_| "name".into()),
+                        first: 1,
+                        excel: false,
+                    },
                     &[(9, vec![None, None, None, Some("v".into())])],
                 );
                 parts.insert(0, part());
@@ -767,21 +764,31 @@ mod tests {
         };
         let names = ["a", "b", "c", "d", "e"].map(str::to_string);
         let rows = [(9, vec![None, None, None, Some("vv".into()), None])];
-        editor.set_projection(&part(), 1, 10, &names, &rows);
+        let mut headings = Headings {
+            names: &names,
+            first: 1,
+            excel: true,
+        };
+        editor.set_projection(&part(), 1, 10, headings, &rows);
         assert!(editor.preview.is_none(), "stale preview should be ignored");
         editor.draft.as_mut().unwrap().label = "renamed".into();
-        editor.set_projection(&draft, 2, 9, &names, &rows);
+        editor.set_projection(&draft, 2, 9, headings, &rows);
         let preview = editor.preview.as_ref().unwrap();
         assert_eq!((preview.total, preview.excluded), (2, 9));
         assert_eq!(
             preview.cells,
-            [vec!["元行", "D · d", "E · e"], vec!["9 見出し", "vv", ""]]
+            [
+                vec!["元行", "C4 (D) · d", "C5 (E) · e"],
+                vec!["9 見出し", "vv", ""]
+            ]
         );
         assert_eq!(clipped("あいうえ", 2), "あい…");
         editor.set_error("範囲外".into());
         assert_eq!(editor.error.as_deref(), Some("範囲外"));
         assert!(editor.preview.is_none());
-        editor.set_projection(&draft, 0, 10, &names, &rows);
+        headings.excel = false;
+        editor.set_projection(&draft, 0, 10, headings, &rows);
+        assert_eq!(editor.preview.as_ref().unwrap().cells[0][1], "4 · d");
         assert!(editor.error.is_none());
         assert_eq!(editor.preview.unwrap().total, 0);
     }

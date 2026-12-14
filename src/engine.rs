@@ -63,6 +63,8 @@ pub struct Table {
     // Child tables only share the physical table lease, never the catalog.
     pub catalog: Option<Box<Catalog>>,
     projection: Option<Arc<str>>,
+    /// One-based source column of the first field. Derived tables start at 1.
+    pub first_column: usize,
     pub names: Vec<String>,
     pub scales: Vec<usize>,
     // Present only for losslessly inferred numeric columns. Includes sparse XLSX cells.
@@ -107,6 +109,7 @@ impl Table {
             lease: Arc::new(Lease(NEXT.fetch_add(1, Ordering::Relaxed), retired)),
             catalog: None,
             projection: None,
+            first_column: 1,
             names: vec![],
             scales: vec![],
             inferred: vec![],

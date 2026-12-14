@@ -1,9 +1,10 @@
+use crate::headings::Headings;
 use crate::structure::{Kind, Part};
 use eframe::egui;
 use egui::{Align2, Color32, FontId, Key, Pos2, Rect, Sense, Stroke, Ui, Vec2, pos2, vec2};
 
 const ROW: f32 = 28.0;
-const HEADER: f32 = 34.0;
+const HEADER: f32 = 46.0;
 const GUTTER: f32 = 90.0;
 const INK: Color32 = Color32::from_rgb(43, 38, 56);
 const MUTED: Color32 = Color32::from_rgb(103, 96, 121);
@@ -237,12 +238,13 @@ impl Grid {
     pub fn show(
         &mut self,
         ui: &mut Ui,
-        names: &[String],
+        headings: Headings<'_>,
         rows: &[Row],
         numeric: &[bool],
         selected: &mut usize,
         summary: &[String],
     ) {
+        let names = headings.names;
         let (frame, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
         let p = ui.painter_at(frame);
         p.rect_filled(frame, 0.0, Color32::WHITE);
@@ -473,27 +475,44 @@ impl Grid {
                 );
             }
             let number = numeric.get(c).copied().unwrap_or(false);
+            let position = headings.position(c);
+            let kind = if numeric.is_empty() {
+                "判定中"
+            } else if number {
+                "数字"
+            } else {
+                "文字"
+            };
+            // Keep the address visible even at minimum width. On narrow
+            // columns the type can share the second line with the name.
+            let top = title.top() + 12.0;
+            let address = column_painter.text(
+                pos2(title.left() + 8.0, top),
+                Align2::LEFT_CENTER,
+                &position,
+                FontId::proportional(11.5),
+                if active { PURPLE } else { MUTED },
+            );
             let mut name_rect = title;
-            name_rect.max.x -= if numeric.is_empty() { 50.0 } else { 38.0 };
+            name_rect.min.y += 19.0;
+            name_rect.max.y -= 2.0;
+            let kind_text =
+                column_painter.layout_no_wrap(kind.to_owned(), FontId::proportional(11.0), MUTED);
+            let kind_x = title.right() - 9.0 - kind_text.size().x;
+            let kind_y = if kind_x < address.right() + 5.0 {
+                name_rect.max.x = kind_x;
+                name_rect.center().y
+            } else {
+                top
+            };
+            let kind_pos = pos2(kind_x, kind_y - kind_text.size().y * 0.5);
+            column_painter.galley(kind_pos, kind_text, MUTED);
             label(
                 &column_painter,
                 name_rect,
                 &names[c],
                 false,
                 if active { PURPLE } else { INK },
-            );
-            column_painter.text(
-                title.right_center() - vec2(9., 0.),
-                Align2::RIGHT_CENTER,
-                if numeric.is_empty() {
-                    "判定中"
-                } else if number {
-                    "数字"
-                } else {
-                    "文字"
-                },
-                FontId::proportional(11.0),
-                MUTED,
             );
 
             let handle =
@@ -511,7 +530,8 @@ impl Grid {
                         .size()
                         .x
                 };
-                let mut best = measure(&names[c]) + 60.0;
+                let mut best =
+                    (measure(&names[c]) + 20.0).max(address.width() + measure(kind) + 24.0);
                 for row in rows.iter().take(last).skip(first) {
                     best = best.max(measure(value(row, c).unwrap_or_default()) + 20.);
                 }
@@ -563,7 +583,7 @@ impl Grid {
             line,
         );
         p.rect_stroke(frame, 0.0, line, egui::StrokeKind::Inside);
-        self.dialogs(ui, response.id, rows, names);
+        self.dialogs(ui, response.id, rows, headings);
     }
 
     fn select(&mut self, cell: Cell, extend: bool, selected: &mut usize) {
@@ -629,7 +649,7 @@ impl Grid {
         }
     }
 
-    fn dialogs(&mut self, ui: &Ui, id: egui::Id, rows: &[Row], names: &[String]) {
+    fn dialogs(&mut self, ui: &Ui, id: egui::Id, rows: &[Row], headings: Headings<'_>) {
         if self.warn_copy {
             egui::Window::new("コピーできません").id(id.with("limit")).collapsible(false)
                 .open(&mut self.warn_copy).show(ui.ctx(), |ui|{
@@ -651,9 +671,10 @@ impl Grid {
                 .collapsible(false)
                 .show(ui.ctx(), |ui| {
                     ui.strong(format!(
-                        "元行 {}   ·   {}",
+                        "元行 {}   ·   列 {}   ·   {}",
                         rows[r].0,
-                        preview(&names[c], 320.0)
+                        headings.position(c),
+                        preview(&headings.names[c], 320.0)
                     ));
                     ui.separator();
                     if content.is_empty() {
@@ -708,6 +729,47 @@ mod tests {
     use super::*;
 
     #[test]
+    fn narrow_headers_show_position_separately_from_name_and_type() {
+        let ctx = egui::Context::default();
+        let mut grid = Grid {
+            widths: vec![92.0],
+            ..Default::default()
+        };
+        let names = ["ID".to_owned()];
+        let mut selected = 0;
+        for (excel, position) in [(true, "C16384 (XFD)"), (false, "16384")] {
+            let headings = Headings {
+                names: &names,
+                first: 16384,
+                excel,
+            };
+            let output = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    grid.show(ui, headings, &[], &[true], &mut selected, &[]);
+                });
+            });
+            let rect = |text: &str| {
+                output
+                    .shapes
+                    .iter()
+                    .find_map(|s| match &s.shape {
+                        egui::Shape::Text(t) if t.galley.text() == text => {
+                            Some(Rect::from_min_size(t.pos, t.galley.size()))
+                        }
+                        _ => None,
+                    })
+                    .expect("missing header text")
+            };
+            let marker = rect(position);
+            let name = rect("ID");
+            let kind = rect("数字");
+            assert!(marker.bottom() <= name.top());
+            assert!(!marker.intersects(kind));
+            assert!(!name.intersects(kind));
+        }
+    }
+
+    #[test]
     fn paint_and_select_in_large_grid_without_window() {
         let ctx = egui::Context::default();
         let mut grid = Grid::default();
@@ -716,7 +778,7 @@ mod tests {
             .map(|i| (i + 1, vec![Some(i.to_string())]))
             .collect();
         let mut selected = 0;
-        let click = pos2(284.0, 55.0);
+        let click = pos2(284.0, 8.0 + HEADER + ROW * 0.5);
         for action in [None, Some(true), Some(false)] {
             let mut input = egui::RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(640., 480.))),
@@ -733,7 +795,18 @@ mod tests {
             }
             let output = ctx.run(input, |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
-                    grid.show(ui, &names, &rows, &[], &mut selected, &["5000".into()]);
+                    grid.show(
+                        ui,
+                        Headings {
+                            names: &names,
+                            first: 1,
+                            excel: false,
+                        },
+                        &rows,
+                        &[],
+                        &mut selected,
+                        &["5000".into()],
+                    );
                 });
             });
             assert!(output.shapes.len() < 1000);
@@ -790,7 +863,18 @@ mod tests {
             };
             let _ = ctx.run(input, |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
-                    grid.show(ui, &names, &rows, &[], &mut selected, &[]);
+                    grid.show(
+                        ui,
+                        Headings {
+                            names: &names,
+                            first: 1,
+                            excel: false,
+                        },
+                        &rows,
+                        &[],
+                        &mut selected,
+                        &[],
+                    );
                 });
             });
         }

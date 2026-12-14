@@ -4,6 +4,7 @@ mod engine;
 mod excel;
 mod export;
 mod grid;
+mod headings;
 mod parts_ui;
 mod structure;
 #[derive(Clone, Debug)]

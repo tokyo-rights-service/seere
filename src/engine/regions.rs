@@ -193,6 +193,7 @@ impl Worker {
             (0, String::new(), String::new())
         };
         let mut table=Table{
+            first_column: p.first,
             lease:raw.lease.clone(),names,scales:vec![],inferred:vec![],
             total:end-skip-removed,format:raw.format.clone(),sheets:raw.sheets.clone(),
             source:raw.source.clone(),catalog:None,max_payload:raw.max_payload,
@@ -315,6 +316,7 @@ mod integration {
             }],
         )?;
         assert_eq!(cmp.total, 8);
+        assert_eq!(cmp.first_column, 1);
         av.cols[1].filter = Some((Op::Equal, "果物".into()));
         let filtered = w.page(a, &av)?;
         assert_eq!(filtered.count, 3);
@@ -341,8 +343,11 @@ mod integration {
         assert_eq!((n, out, preview[0].0), (5, 15, 3));
         assert_eq!(preview[0].1[1].as_deref(), Some("分類"));
         let custom = w.region(raw, &p)?;
+        assert_eq!(raw.first_column, 1);
+        assert_eq!(custom.first_column, 2);
         assert_eq!(custom.names, ["分類", "入庫", "出庫"]);
         let mut v = custom.initial_view();
+        assert_eq!(w.distinct(&custom, &v, 0)?.first_column, 1);
         let page = w.page(&custom, &v)?;
         assert_eq!(
             page.rows.iter().map(|r| r.0).collect::<Vec<_>>(),

@@ -1,14 +1,14 @@
 # Installation
 
-**The first public installer is in preparation.** Once it is available, use the [official download section](https://seere.rights.tokyo/#download). It links directly to the installer on GitHub. On supported browsers the recommended version is highlighted. You can always choose manually.
+**[Windows preview 0.1.5-preview.1](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.1)** includes x64 and ARM64 installers. Both are unsigned. Windows may warn about an unknown publisher or block installation. Keep Windows protections enabled and test with copies of trusted, non-sensitive data. This preview requires manual updates. Signed installers and the Mac download are still in preparation.
 
 ## Choose the package for your computer
 
-| Computer | Planned package |
+| Computer | Package |
 | --- | --- |
 | Intel or AMD PC running 64-bit Windows | Windows x64 installer (`.exe`) |
 | Windows on Arm | Windows ARM64 installer (`.exe`) |
-| Mac with Apple silicon | macOS ARM64 disk image (`.dmg`) |
+| Mac with Apple silicon | macOS ARM64 disk image (`.dmg`, planned) |
 
 On Windows, check **Settings → System → About → System type**. The installer checks the native processor, so choose ARM64 on an Arm PC even if you can run x64 programs. On a Mac, check **About This Mac** for an Apple chip.
 
@@ -18,11 +18,13 @@ Run the installer under your normal account and start seere from the Start menu.
 
 If you tried an older NSIS test installer, close seere and uninstall that test version once before switching to the update-enabled installer. If you used a development ZIP, retire any shortcuts to that folder. Keep unrelated files and your original data.
 
-## macOS
+## macOS (planned)
 
 Open the disk image and drag **seere.app** into **Applications**. Eject the disk image and open seere from Applications. Quit the app before replacing it with a newer copy or moving it to the Trash.
 
 ## Updates
+
+The Windows preview reports version 0.1.5. Check the [Releases page](https://github.com/tokyo-rights-service/seere/releases) for new previews. The following steps apply to signed releases once available.
 
 1. Open **seere について** (About seere) to see the installed version. Select **更新を確認** (Check for updates). To check at startup at most once every 24 hours, enable **起動時に更新を自動で確認する**. This option starts off and can be disabled at any time.
 2. When a newer version appears, review the changes. In an update-enabled installation, choose **更新をダウンロード** (Download update). Source and manual-only builds offer the official download page instead.

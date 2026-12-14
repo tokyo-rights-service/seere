@@ -106,7 +106,7 @@ impl FileTables {
                     self.requested.as_ref().unwrap(),
                     n,
                     excluded,
-                    &self.slots.last().unwrap().data.table.names,
+                    Headings::from(&self.slots.last().unwrap().data.table),
                     &rows,
                 ),
                 Err(e) => self.ui.set_error(e.to_string()),

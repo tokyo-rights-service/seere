@@ -8,21 +8,23 @@ A local, read-only desktop viewer for CSV, TSV, delimited TXT and XLSX files. Op
 
 ## Installation
 
-**Source preview.** The first binary release is in preparation. Once the first release is approved, use the [download section](https://seere.rights.tokyo/#download) for a direct installer link. You can build from source today.
+**[Windows preview 0.1.5-preview.1](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.1)** includes x64 and ARM64 installers. Both are unsigned. Windows may warn about an unknown publisher or block installation. Keep Windows protections enabled and test with copies of trusted, non-sensitive data. This preview requires manual updates. Signed installers and the Mac download are still in preparation.
 
-| Platform | Planned package |
+| Platform | Package |
 | --- | --- |
 | Windows on Arm | ARM64 installer |
 | Windows on Intel or AMD | x64 installer |
-| Mac with Apple silicon | ARM64 disk image |
+| Mac with Apple silicon | ARM64 disk image (planned) |
 
 Install the Windows package for your processor and launch seere from the Start menu. On macOS, open the DMG and drag seere to Applications. Intel Macs are outside the supported target list.
 
-Open **seere について** (About seere) → **更新を確認** (Check for updates) to check manually. Automatic checks are opt-in. Table data stays local. Update-enabled packages ask before downloading and restarting. See the [update guide](wiki/Installation.md#updates) and [release procedure](packaging/updates.md).
+After the signed release, open **seere について** (About seere) → **更新を確認** (Check for updates) to check manually. Automatic checks are opt-in. Table data stays local. Update-enabled packages ask before downloading and restarting. See the [update guide](wiki/Installation.md#updates) and [release procedure](packaging/updates.md).
 
 ## Work with several tables in one file
 
 Open [multiple-tables.tsv](examples/multiple-tables.tsv) to try the table picker. Select **表1** or **表2** to work with a single table, **付帯情報** to inspect surrounding records, or **全体** to check the source order. For XLSX, choose the worksheet first. Check the proposed ranges before using totals. **表の範囲を編集** creates a separate view with your choice of rows, columns and headers. See [Opening files](wiki/Opening-files.md) for details.
+
+Column headings show the original position even in a custom range. Excel displays both the column number and letters, such as `C27 (AA)`. Delimited files display the number alone.
 
 ## Try the example tables
 
