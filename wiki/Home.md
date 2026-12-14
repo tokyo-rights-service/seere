@@ -2,7 +2,7 @@
 
 Use seere to inspect local CSV, TSV, delimited TXT and XLSX files, total a filtered column or compare two tables. The viewer opens source files read-only. The interface is in Japanese. This guide pairs English instructions with the labels you see in the app.
 
-**[Windows preview](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.1)** — Unsigned x64 and ARM64 installers are available for testing. Windows may block installation. See [Installation](Installation.md) for package selection and a way to try the source build.
+**[Windows preview](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.2)** — Unsigned x64 and ARM64 installers are available for testing. Windows may block installation. See [Installation](Installation.md) for package selection and a way to try the source build.
 
 ## Try a filtered total
 

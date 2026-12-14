@@ -346,13 +346,85 @@ fn filter_term(ui: &mut Ui, term: &mut String) -> bool {
     !ignore_enter && r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))
 }
 
+fn filter_label(op: Op, value: &str) -> String {
+    if value.is_empty() {
+        op.label().into()
+    } else {
+        format!("{} {value}", op.label())
+    }
+}
+
+fn filter_scope(s: &Snapshot) -> String {
+    let mut terms = Vec::new();
+    for (i, col) in s.view.cols.iter().enumerate() {
+        if col.filters.is_empty() {
+            continue;
+        }
+        let alternatives = col
+            .filters
+            .iter()
+            .map(|(op, value)| filter_label(*op, value))
+            .collect::<Vec<_>>()
+            .join(" OR ");
+        terms.push(format!("{} ({alternatives})", s.table.names[i]));
+    }
+    for (i, _, val) in &s.view.pinned {
+        terms.push(format!("{} = {}", s.table.names[*i], val));
+    }
+    if terms.is_empty() {
+        "全件".into()
+    } else {
+        terms.join(" AND ")
+    }
+}
+
+fn filter_chips(ui: &mut Ui, names: &[String], cols: &mut [Column]) -> bool {
+    let mut changed = false;
+    egui::ScrollArea::vertical()
+        .id_salt("column_filters")
+        .max_height(100.)
+        .show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                let groups = names
+                    .iter()
+                    .zip(cols)
+                    .filter(|(_, c)| !c.filters.is_empty());
+                for (group, (name, col)) in groups.enumerate() {
+                    if group > 0 {
+                        ui.strong("AND");
+                    }
+                    ui.colored_label(PURPLE, name);
+                    let multiple = col.filters.len() > 1;
+                    if multiple {
+                        ui.label("(");
+                    }
+                    for (k, (op, value)) in col.filters.iter().enumerate() {
+                        if k > 0 {
+                            ui.strong("OR");
+                        }
+                        let label = format!("{} ×", filter_label(*op, value));
+                        if ui.button(label).clicked() {
+                            col.filters.remove(k);
+                            changed = true;
+                            break;
+                        }
+                    }
+                    if multiple {
+                        ui.label(")");
+                    }
+                }
+            });
+        });
+    changed
+}
+
 fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
     let mut a = None;
     let mut v = s.view.clone();
     let i = tab.selected.min(v.cols.len() - 1);
     if tab.edit_col != i {
         tab.edit_col = i;
-        (tab.op, tab.term) = v.cols[i].filter.clone().unwrap_or_else(|| {
+        (tab.op, tab.term) = v.cols[i].filters.last().cloned().unwrap_or_else(|| {
             (
                 if v.cols[i].numeric {
                     Op::Equal
@@ -375,7 +447,6 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
         let mut numeric = c.numeric;
         if ui.checkbox(&mut numeric, "数字とする").changed() {
             c.set_numeric(numeric);
-            c.filter = None;
             change = true;
         }
         ui.separator();
@@ -419,6 +490,7 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
             a = Some(Action::Duplicate);
         }
     });
+    let has_filters = s.view.cols.iter().any(|c| !c.filters.is_empty());
     ui.horizontal_wrapped(|ui| {
         let c = &mut v.cols[i];
         ComboBox::from_id_salt("filter")
@@ -436,28 +508,37 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
                 }
             });
         let needs_value = !matches!(tab.op, Op::Empty | Op::Filled | Op::Invalid);
-        let apply = needs_value && filter_term(ui, &mut tab.term);
-        if (ui.add(primary("適用")).clicked() || apply) && (!needs_value || !tab.term.is_empty())
-        {
-            c.filter = Some((tab.op, tab.term.clone()));
+        let enter = needs_value && filter_term(ui, &mut tab.term);
+        let value = if needs_value { tab.term.as_str() } else { "" };
+        let valid = !needs_value || !value.is_empty();
+        let first = c.filters.is_empty();
+        let label = if first { "適用" } else { "置き換え" };
+        let apply = ui.add_enabled(valid, primary(label))
+            .on_hover_text("選択中の列の条件をこの条件だけにします（Enter）")
+            .clicked();
+        let duplicate = c.filters.iter().any(|(op, s)| *op == tab.op && s == value);
+        let append = !first && ui
+            .add_enabled(valid && !duplicate, Button::new("ORで追加"))
+            .on_hover_text("同じ列ではいずれかの条件に合う行を表示し、別の列の条件とは AND で組み合わせます")
+            .on_disabled_hover_text("新しい条件を入力してください")
+            .clicked();
+        if append {
+            c.filters.push((tab.op, value.to_owned()));
+            change = true;
+        } else if apply || (enter && valid) {
+            c.filters = vec![(tab.op, value.to_owned())];
             change = true;
         }
-        if v.cols.iter().any(|c| c.filter.is_some()) && ui.button("列条件を解除").clicked() {
+        if has_filters && ui.button("列条件を解除").clicked() {
             for col in &mut v.cols {
-                col.filter = None;
+                col.filters.clear();
             }
             change = true;
-        }
-        for (j, col) in v.cols.iter_mut().enumerate() {
-            if let Some((op, value)) = &col.filter {
-                let label = format!("{} {} {} ×", s.table.names[j], op.label(), value);
-                if ui.button(label).clicked() {
-                    col.filter = None;
-                    change = true;
-                }
-            }
         }
     });
+    if has_filters {
+        change |= filter_chips(ui, &s.table.names, &mut v.cols);
+    }
     if !tab.origins.is_empty() {
         ui.horizontal_wrapped(|ui| {
             ui.label("行を選択して元データを表示");
@@ -657,25 +738,7 @@ impl App {
             let choices = sources
                 .iter()
                 .map(|(id, label, s, count)| {
-                    let mut terms = s
-                        .view
-                        .cols
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(i, c)| {
-                            c.filter.as_ref().map(|(op, val)| {
-                                format!("{} {} {}", s.table.names[i], op.label(), val)
-                            })
-                        })
-                        .collect::<Vec<_>>();
-                    for (i, _, val) in &s.view.pinned {
-                        terms.push(format!("{} = {}", s.table.names[*i], val));
-                    }
-                    let scope = if terms.is_empty() {
-                        "全件".into()
-                    } else {
-                        terms.join(" / ")
-                    };
+                    let scope = filter_scope(s);
                     (
                         *id,
                         format!("{label}  {count}件  {scope}"),
@@ -1053,6 +1116,87 @@ impl eframe::App for App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edit_or_filters_without_losing_other_columns() -> anyhow::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("filters.csv");
+        std::fs::write(&path, "type,n\nx,2\ny,3\n")?;
+        let store = Store::new()?;
+        let table = store
+            .worker()?
+            .import(&path, &ImportOptions::default(), |_| {})?;
+        let mut s = Snapshot {
+            view: table.initial_view(),
+            table,
+        };
+        s.view.cols[1].filters.push((Op::AtLeast, "2".into()));
+        s.view.page = 1;
+        let ctx = Context::default();
+        let mut tab = Tab::new(1, "test".into());
+        tab.edit_col = 0;
+        let mut click = |s: &mut Snapshot, op: Op, term: &str, label: &str| {
+            tab.op = op;
+            tab.term = term.into();
+            let mut action = None;
+            let mut render = |events| {
+                ctx.run(
+                    egui::RawInput {
+                        events,
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            action = controls(&mut tab, ui, s);
+                        });
+                    },
+                )
+            };
+            let pos = render(vec![])
+                .shapes
+                .iter()
+                .find_map(|shape| match &shape.shape {
+                    egui::Shape::Text(t) if t.galley.text() == label => {
+                        Some(t.visual_bounding_rect().center())
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("missing button {label}"));
+            for pressed in [true, false] {
+                render(vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        pressed,
+                        button: egui::PointerButton::Primary,
+                        modifiers: Default::default(),
+                    },
+                ]);
+            }
+            if let Some(Action::Change(view)) = action {
+                s.view = view;
+                true
+            } else {
+                false
+            }
+        };
+        assert!(click(&mut s, Op::Equal, "x", "適用"));
+        assert_eq!(s.view.page, 0);
+        assert!(!click(&mut s, Op::Equal, "x", "ORで追加"));
+        assert!(click(&mut s, Op::Equal, "y", "ORで追加"));
+        assert!(click(&mut s, Op::Empty, "y", "ORで追加"));
+        assert_eq!(
+            filter_scope(&s),
+            "type (一致 x OR 一致 y OR 空欄) AND n (以上 2)"
+        );
+        assert!(click(&mut s, Op::Empty, "", "一致 y ×"));
+        assert_eq!(filter_scope(&s), "type (一致 x OR 空欄) AND n (以上 2)");
+        assert!(click(&mut s, Op::Prefix, "a", "置き換え"));
+        assert_eq!(filter_scope(&s), "type (前方一致 a) AND n (以上 2)");
+        assert!(click(&mut s, Op::Prefix, "a", "列条件を解除"));
+        assert!(!s.view.filtered());
+        Ok(())
+    }
 
     #[test]
     fn filter_ime_enter_keeps_focus_until_separate_enter() {

@@ -12,8 +12,9 @@ Use **数字とする** (Treat as numeric) to change the interpretation. Text mo
 
 1. Select a column and choose a condition. Text supports **含む** (contains), **前方一致** (starts with) and **後方一致** (ends with). Numeric options include **以上** (at least) and **未満** (less than). Either type supports **一致** (equals) and **空欄** (blank).
 2. Enter a value if needed. Select **適用** (Apply) or press Enter in the input field. During Japanese text conversion, Enter commits the conversion first. Press Enter again to apply.
-3. Add conditions on other columns to narrow the results. Rows must match every active condition. Use **×** to remove one filter or **列条件を解除** to clear all column filters.
-4. Choose **昇順** (ascending) or **降順** (descending). Hold Shift when adding another sort column. **元の順序** restores the original order.
+3. Enter another condition on the same column and click **ORで追加** (Add with OR). For example, in `left.csv`, apply **一致** with `x` on **種別**, then change the input to `y` and click **ORで追加**. The **数量** total goes from 5 to 9. **置き換え** (Replace) or Enter replaces all conditions on the selected column.
+4. Filters on different columns combine with AND. Adding **数量** **以上** `3` to the example keeps rows with type `x` or `y` and a quantity of at least 3. The total becomes 7. Use **×** to remove one condition or **列条件を解除** to clear all column filters.
+5. Choose **昇順** (ascending) or **降順** (descending). Hold Shift when adding another sort column. **元の順序** restores the original order.
 
 Use **先頭** and **末尾** to reach the first and last pages. Enter a page number and select **移動** to jump to it. **タブを複製** creates another view for trying a different filter.
 

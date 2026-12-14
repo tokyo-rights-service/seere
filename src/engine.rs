@@ -546,7 +546,7 @@ impl Op {
 #[derive(Clone, Debug, Default)]
 pub struct Column {
     pub numeric: bool,
-    pub filter: Option<(Op, String)>,
+    pub filters: Vec<(Op, String)>,
     pub sum: bool,
     pub unique: bool,
 }
@@ -555,6 +555,7 @@ impl Column {
     pub fn set_numeric(&mut self, numeric: bool) {
         self.numeric = numeric;
         self.sum = numeric;
+        self.filters.clear();
     }
 }
 
@@ -575,7 +576,7 @@ impl View {
         }
     }
     pub fn filtered(&self) -> bool {
-        !self.pinned.is_empty() || self.cols.iter().any(|c| c.filter.is_some())
+        !self.pinned.is_empty() || self.cols.iter().any(|c| !c.filters.is_empty())
     }
 }
 #[derive(Default)]
@@ -616,20 +617,25 @@ fn conditions(t: &Table, v: &View) -> Result<(String, Vec<String>)> {
         params.push(s.clone());
     }
     for (i, c) in v.cols.iter().enumerate() {
-        let Some((op, s)) = &c.filter else { continue };
-        let x = expr(t, i, c.numeric)?;
-        let mut value = || -> Result<String> {
-            if c.numeric {
-                let (w, scale) = decimal_shape(s).context("数字の条件を確認してください")?;
-                ensure!(w + scale <= 38, "条件の数値が38桁を超えています");
-                params.push(s.clone());
-                Ok(format!("CAST(? AS DECIMAL(38,{scale}))"))
-            } else {
-                params.push(s.clone());
-                Ok("?".into())
-            }
-        };
-        terms.push(match op {
+        if !c.filters.is_empty() {
+            terms.push(column_condition(t, i, c, &mut params)?);
+        }
+    }
+    Ok((
+        if terms.is_empty() {
+            String::new()
+        } else {
+            format!(" WHERE {}", terms.join(" AND "))
+        },
+        params,
+    ))
+}
+
+fn column_condition(t: &Table, i: usize, c: &Column, params: &mut Vec<String>) -> Result<String> {
+    let x = expr(t, i, c.numeric)?;
+    let mut alternatives = Vec::with_capacity(c.filters.len());
+    for (op, s) in &c.filters {
+        alternatives.push(match op {
             Op::Empty => format!("nullif(c{i},'') IS NULL"),
             Op::Filled => format!("nullif(c{i},'') IS NOT NULL"),
             Op::Invalid => format!("nullif(c{i},'') IS NOT NULL AND ({x}) IS NULL"),
@@ -652,19 +658,21 @@ fn conditions(t: &Table, v: &View) -> Result<(String, Vec<String>)> {
                     Op::AtLeast => ">=",
                     _ => "<=",
                 };
-                format!("({x}) {cmp} {}", value()?)
+                let value = if c.numeric {
+                    let (w, scale) = decimal_shape(s).context("数字の条件を確認してください")?;
+                    ensure!(w + scale <= 38, "条件の数値が38桁を超えています");
+                    format!("CAST(? AS DECIMAL(38,{scale}))")
+                } else {
+                    "?".into()
+                };
+                params.push(s.clone());
+                format!("({x}) {cmp} {value}")
             }
         });
     }
-    Ok((
-        if terms.is_empty() {
-            String::new()
-        } else {
-            format!(" WHERE {}", terms.join(" AND "))
-        },
-        params,
-    ))
+    Ok(format!("({})", alternatives.join(" OR ")))
 }
+
 fn order(t: &Table, v: &View) -> Result<String> {
     let mut parts = vec![];
     for &(i, desc) in &v.order {
@@ -968,7 +976,7 @@ mod tests {
         assert!(page.summary[0].is_empty());
         assert_eq!(page.rows[0].1[0].as_deref(), Some("00123"));
         assert_eq!(page.rows[0].1[9].as_deref(), Some("+2"));
-        view.cols[1].filter = Some((Op::Greater, "1".into()));
+        view.cols[1].filters = vec![(Op::Greater, "1".into())];
         view.order.push((1, false));
         view.cols[2].sum = true;
         let filtered = worker.page(&t, &view)?;
@@ -979,8 +987,51 @@ mod tests {
         view.cols[0].numeric = false;
         assert_eq!(worker.distinct(&t, &view, 0)?.total, 2);
         view.cols[1].set_numeric(false);
-        view.cols[1].filter = None;
+        assert!(view.cols[1].filters.is_empty());
         assert_eq!(worker.page(&t, &view)?.rows[1].1[1].as_deref(), Some("10"));
+        Ok(())
+    }
+
+    #[test]
+    fn or_within_columns_preserves_other_filters_and_detail_keys() -> Result<()> {
+        let store = Store::new()?;
+        let w = store.worker()?;
+        let path = store.dir.path().join("filters.csv");
+        fs::write(
+            &path,
+            "code,n\nAA,-1\nAB,0\nB,10\nC,11\nAA,\nB,bad\nC,bad\n",
+        )?;
+        let t = w.import(&path, &ImportOptions::default(), |_| {})?;
+        let mut v = t.initial_view();
+        v.cols[0].filters = vec![
+            (Op::Prefix, "A".into()),
+            (Op::Equal, "B".into()),
+            (Op::Equal, "AA".into()), // matches the first row again
+        ];
+        v.cols[1].set_numeric(true);
+        v.cols[1].filters = vec![(Op::Less, "0".into()), (Op::AtLeast, "10".into())];
+        v.size = 1;
+        let first = w.page(&t, &v)?;
+        assert_eq!(first.count, 2);
+        assert_eq!(first.rows[0].0, 2);
+        assert_eq!(first.summary[1], "合計 9");
+        v.page = 1;
+        assert_eq!(w.page(&t, &v)?.rows[0].0, 4);
+        assert_eq!(w.distinct(&t, &v, 0)?.total, 2);
+
+        v.page = 0;
+        v.cols[1].filters = vec![(Op::Empty, String::new()), (Op::Invalid, String::new())];
+        let missing = w.page(&t, &v)?;
+        assert_eq!(missing.count, 2);
+        assert_eq!(missing.rows[0].0, 6);
+        v.pinned.push((0, false, "B".into()));
+        let detail = w.page(&t, &v)?;
+        assert_eq!(detail.count, 1);
+        assert_eq!(detail.rows[0].0, 7);
+
+        v.cols[1].filters.push((Op::Equal, "bad".into()));
+        let err = conditions(&t, &v).unwrap_err();
+        assert!(err.to_string().contains("数字の条件"));
         Ok(())
     }
 
@@ -1000,17 +1051,17 @@ mod tests {
         let original = worker.page(&t, &v)?;
         assert_eq!(original.summary, ["", "合計 -0.17", "合計 0.6\n空欄 1", ""]);
         v.page = 0;
-        v.cols[0].filter = Some((Op::Filled, String::new()));
+        v.cols[0].filters = vec![(Op::Filled, String::new())];
         assert_eq!(worker.page(&t, &v)?.summary, original.summary);
-        v.cols[0].filter = Some((Op::Equal, "A".into()));
+        v.cols[0].filters = vec![(Op::Equal, "A".into())];
         v.cols[1].sum = false;
         v.cols[3].set_numeric(true);
         v.order.push((1, true));
         let subset = worker.page(&t, &v)?;
         assert_eq!(subset.summary, ["", "", "合計 0.6", "合計 3"]);
-        v.cols[0].filter = Some((Op::Equal, "C".into()));
+        v.cols[0].filters = vec![(Op::Equal, "C".into())];
         assert_eq!(worker.page(&t, &v)?.summary[2], "合計 —");
-        v.cols[0].filter = None;
+        v.cols[0].filters.clear();
         v.cols[3].set_numeric(false);
         assert_eq!(
             worker.page(&t, &v)?.summary,
@@ -1030,7 +1081,7 @@ mod tests {
         let mut v = table.initial_view();
         let page = worker.page(&table, &v)?;
         assert_eq!(page.summary, ["", "合計 桁数超過", "合計 8"]);
-        v.cols[0].filter = Some((Op::Equal, "A".into()));
+        v.cols[0].filters = vec![(Op::Equal, "A".into())];
         let page = worker.page(&table, &v)?;
         assert_eq!(page.summary, ["", "合計 桁数超過", "合計 8"]);
         assert_eq!(page.count, 2);
@@ -1052,7 +1103,7 @@ mod tests {
         let page = worker.page(&t, &view)?;
         assert_eq!(page.summary[1], format!("合計 {n}.1"));
         assert_eq!(page.summary[2], page.summary[1]);
-        view.cols[0].filter = Some((Op::Equal, "A".into()));
+        view.cols[0].filters = vec![(Op::Equal, "A".into())];
         let filtered = worker.page(&t, &view)?;
         assert_eq!(filtered.summary, page.summary);
         Ok(())
@@ -1124,7 +1175,7 @@ mod tests {
         assert!(p.summary[0].contains("種類 4"));
         v.cols[0].numeric = true;
         assert_eq!(w.distinct(&t, &v, 0)?.total, 3);
-        v.cols[0].filter = Some((Op::Equal, "123".into()));
+        v.cols[0].filters = vec![(Op::Equal, "123".into())];
         v.size = 1;
         assert_eq!(w.page(&t, &v)?.count, 2);
         v.page = 1;
@@ -1145,8 +1196,8 @@ mod tests {
             fs::read_to_string(output)?,
             "key\tkey\t\r\n00123\t0.1\ta\r\n123\t0.2\tb\r\n"
         );
-        v.cols[0].filter = None;
-        v.cols[2].filter = Some((Op::Contains, "' OR 1=1 --".into()));
+        v.cols[0].filters.clear();
+        v.cols[2].filters = vec![(Op::Contains, "' OR 1=1 --".into())];
         assert_eq!(w.page(&t, &v)?.count, 0);
         Ok(())
     }
@@ -1232,10 +1283,15 @@ mod volume {
             let page = worker.page(&t, &view)?;
             assert_eq!(page.summary[1], "合計 100000.0");
             assert_eq!(page.summary[2], "合計 4500000\n種類 10");
-            view.cols[2].filter = Some((Op::Equal, "7".into()));
+            view.cols[2].filters = vec![(Op::Equal, "7".into())];
             let filtered = worker.page(&t, &view)?;
             assert_eq!(filtered.count, 100000);
             assert_eq!(filtered.summary[1], "合計 10000.0");
+            view.cols[2].filters.push((Op::Equal, "8".into()));
+            let combined = worker.page(&t, &view)?;
+            assert_eq!(combined.count, 200000);
+            assert_eq!(combined.summary[1], "合計 20000.0");
+            assert_eq!(combined.summary[2], "合計 1500000\n種類 2");
             eprintln!("{ext} checked {:?}", now.elapsed());
         }
         Ok(())

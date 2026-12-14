@@ -293,14 +293,14 @@ mod tests {
                 .to_string()
                 .contains("左")
         );
-        lv.cols[0].filter = Some((Op::NotEqual, "9".into()));
+        lv.cols[0].filters.push((Op::NotEqual, "9".into()));
         assert!(
             w.compare(&l, &lv, &r, &rv, &keys, &metrics)
                 .unwrap_err()
                 .to_string()
                 .contains("右")
         );
-        rv.cols[0].filter = Some((Op::NotEqual, "4".into()));
+        rv.cols[0].filters = vec![(Op::Equal, "1".into()), (Op::Equal, "2".into())];
         let out = w.compare(&l, &lv, &r, &rv, &keys, &metrics)?;
         assert_eq!(
             results(&w, &out)?,

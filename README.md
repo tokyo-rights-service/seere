@@ -8,7 +8,7 @@ A local, read-only desktop viewer for CSV, TSV, delimited TXT and XLSX files. Op
 
 ## Installation
 
-**[Windows preview 0.1.5-preview.1](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.1)** includes x64 and ARM64 installers. Both are unsigned. Windows may warn about an unknown publisher or block installation. Keep Windows protections enabled and test with copies of trusted, non-sensitive data. This preview requires manual updates. Signed installers and the Mac download are still in preparation.
+**[Windows preview 0.1.5-preview.2](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.2)** includes x64 and ARM64 installers. Both are unsigned. Windows may warn about an unknown publisher or block installation. Keep Windows protections enabled and test with copies of trusted, non-sensitive data. This preview requires manual updates. Signed installers and the Mac download are still in preparation.
 
 | Platform | Package |
 | --- | --- |
@@ -30,7 +30,7 @@ Column headings show the original position even in a custom range. Excel display
 
 1. Drag [left.csv and right.csv](examples/README.md) onto the window or use **ファイルを開く**. Use **読込設定** to choose a sheet, encoding, delimiter or header row. Open tab-delimited `.txt` files directly without renaming them. The viewer detects tabs, commas, semicolons and pipes. Use **読込設定** to override the delimiter or resolve an ambiguous encoding.
 2. Select a column. After import, columns containing only decimal numbers and optional empty cells default to numeric. Padded values such as `00123`, mixed text, empty columns and values beyond the supported decimal precision keep the column in text mode. Toggle **数字とする** to override the type. Original values stay available. Numeric columns start with **合計** enabled. The footer shows totals for all matching rows. Clear **合計** to hide a column’s total. Choose **ユニーク件数** for the distinct count or **値の一覧** for distinct values and frequencies.
-3. Apply a filter with **適用** or Enter. During Japanese input, Enter commits the conversion. Press Enter again to apply the filter. The totals cover all matching records across pages. Hold Shift while choosing another sort column to add it to the sort order.
+3. Apply a filter with **適用** or Enter. During Japanese input, Enter commits the conversion first. Use **ORで追加** to add another condition on the same column. A row must match at least one condition in each filtered column. **置き換え** or Enter replaces the selected column’s conditions. Totals cover all matching records across pages. Hold Shift while choosing another sort column to add it to the sort order.
 4. Use **集計して比較** to match the left and right keys and metrics. Each table is grouped before comparison. Differences are right minus left. Select a result row and choose a side to inspect the source records.
 5. Use **出力** to save all matching rows as UTF-8 CSV or TSV. Copy a selection with Ctrl+C or Command+C.
 

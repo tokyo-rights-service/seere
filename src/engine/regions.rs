@@ -317,10 +317,12 @@ mod integration {
         )?;
         assert_eq!(cmp.total, 8);
         assert_eq!(cmp.first_column, 1);
-        av.cols[1].filter = Some((Op::Equal, "果物".into()));
+        av.cols[1].filters.push((Op::Equal, "果物".into()));
         let filtered = w.page(a, &av)?;
         assert_eq!(filtered.count, 3);
         assert_eq!(filtered.summary[2], "合計 83");
+        av.cols[1].filters.push((Op::Equal, "穀類".into()));
+        assert_eq!(w.distinct(a, &av, 1)?.total, 2);
         assert!(
             w.import(
                 &path,
@@ -358,16 +360,21 @@ mod integration {
         v.page = 1;
         assert_eq!(w.page(&custom, &v)?.rows[0].0, 8);
         assert_eq!(w.position(raw, 8)?, 7);
+        v.cols[0].filters = vec![(Op::Equal, "穀類".into()), (Op::Equal, "野菜".into())];
+        assert_eq!(w.page(&custom, &v)?.rows[0].0, 11);
         let path = db.dir.path().join("selection.tsv");
         w.save(
             &custom,
             &v,
-            5,
+            2,
             &mut crate::export::Destination::capture(&path)?,
             false,
             true,
         )?;
-        assert_eq!(fs::read_to_string(path)?.lines().count(), 6);
+        assert_eq!(
+            fs::read_to_string(path)?,
+            "分類\t入庫\t出庫\r\n穀類\t17\t5\r\n野菜\t50\t11\r\n"
+        );
         Ok(())
     }
 

@@ -1,6 +1,6 @@
 # Installation
 
-**[Windows preview 0.1.5-preview.1](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.1)** includes x64 and ARM64 installers. Both are unsigned. Windows may warn about an unknown publisher or block installation. Keep Windows protections enabled and test with copies of trusted, non-sensitive data. This preview requires manual updates. Signed installers and the Mac download are still in preparation.
+**[Windows preview 0.1.5-preview.2](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.2)** includes x64 and ARM64 installers. Both are unsigned. Windows may warn about an unknown publisher or block installation. Keep Windows protections enabled and test with copies of trusted, non-sensitive data. This preview requires manual updates. Signed installers and the Mac download are still in preparation.
 
 ## Choose the package for your computer
 
