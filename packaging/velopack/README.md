@@ -10,6 +10,8 @@ single release.
 - Start at the repository root on the matching [build host](../README.md).
   Install the [.NET SDK](https://dotnet.microsoft.com/download) on that build
   host and use the same Velopack version as the Rust dependency.
+  The pinned prerelease supports zip 9. Keep the Rust crate and CLI in sync
+  when moving back to a stable Velopack release.
 - Set `SEERE_UPDATE_PUBLIC_KEY` to the 64 hexadecimal digits of the Ed25519
   **public** key used to verify release announcements. Use the same key for all
   three targets and both versions in an upgrade test. Keep test and production
@@ -21,7 +23,7 @@ single release.
   signatures separately before distribution.
 
 ```sh
-dotnet tool install --tool-path "$PWD/.local-tools/vpk" vpk --version 1.2.161
+dotnet tool install --tool-path "$PWD/.local-tools/vpk" vpk --version 1.3.39-g8d2844f
 export PATH="$PWD/.local-tools/vpk:$PATH"
 ```
 

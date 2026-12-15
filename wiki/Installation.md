@@ -1,6 +1,6 @@
 # Installation
 
-**[Windows preview 0.1.5-preview.3](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.3)** includes x64 and ARM64 installers and SHA-256 checksums. The app displays version 0.1.5. After installation, [choose your language](Home.md#choose-your-language) or use the system default.
+**[Windows preview 0.1.5-preview.4](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.4)** includes x64 and ARM64 installers and SHA-256 checksums. The app displays version 0.1.5. After installation, [choose your language](Home.md#choose-your-language) or use the system default.
 
 Both installers are unsigned. Windows may warn about an unknown publisher or block installation. Keep Windows protections enabled and test with copies of trusted, non-sensitive data. This preview requires manual updates. Signed installers and the Mac download are still in preparation.
 

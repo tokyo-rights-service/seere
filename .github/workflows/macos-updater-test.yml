@@ -20,7 +20,7 @@ jobs:
           export DOTNET_ROOT=$(python3 -c 'import pathlib,shutil; print(pathlib.Path(shutil.which("dotnet")).resolve().parent)')
           export DOTNET_ROLL_FORWARD=Major
           dotnet --list-runtimes
-          dotnet tool install --tool-path "$RUNNER_TEMP/vpk" vpk --version 1.2.161
+          dotnet tool install --tool-path "$RUNNER_TEMP/vpk" vpk --version 1.3.39-g8d2844f
           export PATH="$RUNNER_TEMP/vpk:$PATH"
           # This throwaway value has no corresponding release signer.
           export SEERE_UPDATE_PUBLIC_KEY=$(openssl rand -hex 32)

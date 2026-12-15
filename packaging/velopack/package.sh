@@ -24,7 +24,7 @@ check_extras() {
 }
 check_extras "$@"
 [[ ${SEERE_UPDATE_PUBLIC_KEY:-} =~ ^[a-fA-F0-9]{64}$ ]] || fail "Set SEERE_UPDATE_PUBLIC_KEY (64 hexadecimal digits)"
-[[ $(vpk --help) == *"Velopack CLI 1.2.161,"* ]] || fail "Install vpk 1.2.161"
+[[ $(vpk --help) == *"Velopack CLI 1.3.39-g8d2844f (prerelease),"* ]] || fail "Install vpk 1.3.39-g8d2844f"
 version=$(awk -F '"' '/^version = / {print $2; exit}' Cargo.toml)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Expected a stable version"
 channel=$runtime-stable

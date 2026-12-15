@@ -31,12 +31,17 @@ pub fn read_raw(path: &Path, options: &ImportOptions, emit: &mut Sink<'_>) -> Re
 }
 
 pub fn read(path: &Path, options: &ImportOptions, emit: &mut Sink<'_>) -> Result<()> {
-    let mut archive = ZipArchive::new(File::open(path)?).context(tr!(
+    let invalid_workbook = tr!(
         "XLSXを開けません。暗号化や破損を確認してください",
         "Could not open the XLSX file. Check whether it is encrypted or damaged.",
         "无法打开 XLSX 文件。请检查文件是否已加密或损坏。",
         "XLSX 파일을 열 수 없습니다. 파일이 암호화되었거나 손상되었는지 확인하세요."
-    ))?;
+    );
+    let mut archive = ZipArchive::new(File::open(path)?).context(invalid_workbook)?;
+    // Named reads alone do not check local headers against the central directory.
+    archive
+        .validate_header_consistency()
+        .context(invalid_workbook)?;
     let mut parts = HashMap::new();
     let mut shared = None;
     {
@@ -738,6 +743,27 @@ mod tests {
         }
         zip.finish()?;
         Ok(file)
+    }
+
+    #[test]
+    fn rejects_inconsistent_zip_headers_before_emitting_data() -> Result<()> {
+        let file = workbook("<row r=\"1\"><c t=\"str\"><v>OK</v></c></row>")?;
+        let mut bytes = std::fs::read(file.path())?;
+        // Simulate a one-byte error in the first part name, leaving the index intact.
+        let name = b"xl/workbook.xml";
+        let offset = bytes.windows(name.len()).position(|s| s == name).unwrap();
+        bytes[offset] = b'X';
+        std::fs::write(file.path(), bytes)?;
+
+        let error = read(file.path(), &ImportOptions::default(), &mut |_| {
+            panic!("a damaged workbook must not emit data")
+        })
+        .unwrap_err();
+        assert!(matches!(
+            error.downcast_ref::<zip::result::ZipError>(),
+            Some(zip::result::ZipError::InvalidArchive(_))
+        ));
+        Ok(())
     }
 
     #[test]

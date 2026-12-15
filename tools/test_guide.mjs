@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 
 const origin = "https://seere.rights.tokyo";
 const live = process.argv.includes("--live");
-const previewVersion = "0.1.5-preview.3";
+const previewVersion = "0.1.5-preview.4";
 const previewUrl = "https://github.com/tokyo-rights-service/seere/releases/tag/v" + previewVersion;
 const locales = {
   ja: {
