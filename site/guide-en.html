@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>seere user guide — Explore and compare sample tables</title>
+  <meta name="description" content="Learn how to open CSV, TSV, TXT and XLSX files, filter rows, check totals and compare tables in seere. Follow along with screenshots and sample files.">
+  <link rel="canonical" href="https://seere.rights.tokyo/guide-en">
+  <link rel="alternate" hreflang="ja" href="https://seere.rights.tokyo/guide">
+  <link rel="alternate" hreflang="en" href="https://seere.rights.tokyo/guide-en">
+  <link rel="alternate" hreflang="ko" href="https://seere.rights.tokyo/guide-ko">
+  <link rel="alternate" hreflang="zh-CN" href="https://seere.rights.tokyo/guide-zh-CN">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body id="top">
+  <header class="wrap">
+    <a class="logo" href="en.html" aria-label="seere home">
+      <span class="wings"></span><span class="wordmark"></span>
+    </a>
+    <nav aria-label="Language">
+      <a lang="ja" hreflang="ja" href="guide.html">日本語</a>
+      <a lang="en" hreflang="en" href="guide-en.html" aria-current="page">English</a>
+      <a lang="ko" hreflang="ko" href="guide-ko.html">한국어</a>
+      <a lang="zh-CN" hreflang="zh-CN" href="guide-zh-CN.html">简体中文</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <div class="start">
+      <a href="en.html">← Back to seere</a>
+      <h1>seere <span>user guide</span></h1>
+      <p>Check the quantities in an inventory report, then compare two CSV files with different column layouts. The app is in Japanese. Look for the labels in bold and click any screenshot to enlarge it.</p>
+      <div class="samples">
+        <strong>Sample files</strong>
+        <a href="examples/multiple-tables.tsv" download>multiple-tables.tsv ↓</a>
+        <a href="examples/left.csv" download>left.csv ↓</a>
+        <a href="examples/right.csv" download>right.csv ↓</a>
+      </div>
+    </div>
+    <div class="manual">
+      <nav aria-label="Contents">
+        <a href="#open">Open a table</a>
+        <a href="#filter">Filters and totals</a>
+        <a href="#values">Value counts</a>
+        <a href="#compare">Set up a comparison</a>
+        <a href="#result">Trace differences</a>
+        <a href="#export">Copy and export</a>
+      </nav>
+      <article>
+        <section id="open">
+          <h2>Open a table</h2>
+          <p>Drag <code>multiple-tables.tsv</code> into the window or select it with <strong lang="ja">ファイルを開く</strong> (Open files). Once the preview ends, select <strong lang="ja">表1</strong> (Table 1). Below the eight rows, you’ll see totals of 239 units received and 109 dispatched.</p>
+          <a class="preview" href="screens/tables.png">
+            <img src="screens/tables.png" width="1220" height="780" alt="Inventory table with receipts and dispatches for products 001 to 008 and totals at the bottom.">
+            Enlarge screenshot <span aria-hidden="true">↗</span>
+          </a>
+          <p>Select <strong lang="ja">表2</strong> for the stock count, <strong lang="ja">付帯情報</strong> for details like the report date or <strong lang="ja">全体</strong> for the original layout. To adjust a range, choose <strong lang="ja">表の範囲を編集</strong>, set the rows, columns and number of header rows, then click <strong lang="ja">表を追加</strong> (Add table).</p>
+          <details>
+            <summary>Fix garbled text, adjust columns or switch Excel sheets</summary>
+            <p>Open <strong lang="ja">読込設定</strong> (Import settings). Choose the encoding and delimiter for CSV, TSV or delimited TXT files, or the worksheet for XLSX. Click <strong lang="ja">新しいタブで開く</strong> to open a new tab. All samples use UTF-8, with tabs in the TSV file and commas in the CSV files.</p>
+            <p>For XLSX, seere reads stored values. It skips formula recalculation and ignores leading zeros added by display formatting.</p>
+          </details>
+        </section>
+        <section id="filter">
+          <h2>Filter rows and check totals</h2>
+          <p>Close the inventory tab. Open <code>left.csv</code> and then <code>right.csv</code>. In <code>right.csv</code>, the four rows total 12 units (<strong lang="ja">個数</strong>). Click the <strong lang="ja">タイプ</strong> (Type) heading, choose <strong lang="ja">含む</strong> (Contains), enter <code>x</code> and click <strong lang="ja">適用</strong> (Apply). Three rows remain, totaling 8 units.</p>
+          <a class="preview" href="screens/filtered.png">
+            <img src="screens/filtered.png" width="1220" height="780" loading="lazy" alt="Three rows of type x with 2, 2 and 4 units, totaling 8 units and 120 points.">
+            Enlarge screenshot <span aria-hidden="true">↗</span>
+          </a>
+          <p>Numeric columns start with <strong lang="ja">合計</strong> (Sum) enabled. Totals include every matching row across all pages. For codes like <code>01</code>, keep <strong lang="ja">数字とする</strong> (Treat as numeric) off to preserve distinctions between text values.</p>
+          <details>
+            <summary>Combine filters and sort by multiple columns</summary>
+            <p>In the same column, enter <code>y</code> and click <strong lang="ja">ORで追加</strong> to show all four rows containing x or y. Click <strong lang="ja">置き換え</strong> or press Enter to replace that column’s filters. A filter on another column narrows the results to rows that match both columns.</p>
+            <p>Choose a column and click <strong lang="ja">昇順</strong> (Ascending) or <strong lang="ja">降順</strong> (Descending). To break ties, hold Shift while choosing the sort order for another column. Click <strong lang="ja">元の順序</strong> to restore the original order.</p>
+          </details>
+        </section>
+        <section id="values">
+          <h2>Count occurrences of each value</h2>
+          <p>In <code>right.csv</code>, click <strong lang="ja">列条件を解除</strong> to clear all column filters and restore the four rows. Select <strong lang="ja">ラベル</strong> (Label) and check <strong lang="ja">ユニーク件数</strong> to count distinct nonblank values. Click <strong lang="ja">値の一覧</strong> for a new tab listing each value and its frequency.</p>
+          <a class="preview" href="screens/values.png">
+            <img src="screens/values.png" width="1220" height="780" loading="lazy" alt="The labels p and q each appear twice.">
+            Enlarge screenshot <span aria-hidden="true">↗</span>
+          </a>
+          <p>Select <code>q</code> and click <strong lang="ja">該当行</strong> to view its two source rows. Double-click a cell to read the full value.</p>
+        </section>
+        <section id="compare">
+          <h2>Match columns across two tables</h2>
+          <p>Return to <code>left.csv</code> and click <strong lang="ja">集計して比較</strong> (Group and compare). Each table’s filters apply. Choose the original <code>left.csv</code> (3 rows) on the left and <code>right.csv</code> (4 rows) on the right. Click <strong lang="ja">入替</strong> to swap sides if needed.</p>
+          <p>Use <strong lang="ja">＋ 追加</strong> (Add) to make three pairs under <strong lang="ja">グループ化する列</strong> (Group by) and three under <strong lang="ja">集計項目</strong> (Metrics). Keep the first three pairs as text. For the last three, choose the sum of units, sum of points and distinct label count.</p>
+          <table>
+            <thead><tr><th>Left</th><th>Right</th><th>Use</th></tr></thead>
+            <tbody lang="ja">
+              <tr><td>グループ</td><td>グループ番号</td><td lang="en">Key 1</td></tr>
+              <tr><td>区分</td><td>分類</td><td lang="en">Key 2</td></tr>
+              <tr><td>種別</td><td>タイプ</td><td lang="en">Key 3</td></tr>
+              <tr><td>数量</td><td>個数</td><td>合計</td></tr>
+              <tr><td>得点</td><td>スコア</td><td>合計</td></tr>
+              <tr><td>タグ</td><td>ラベル</td><td>ユニーク件数</td></tr>
+            </tbody>
+          </table>
+          <a class="preview" href="screens/compare.png">
+            <img src="screens/compare.png" width="1220" height="780" loading="lazy" alt="Comparison settings with three grouping keys, two sums and a distinct count.">
+            Enlarge screenshot <span aria-hidden="true">↗</span>
+          </a>
+        </section>
+        <section id="result">
+          <h2>Trace a difference back to its source</h2>
+          <p>Click <strong lang="ja">比較を実行</strong> (Run comparison). You’ll see two rows, one for each combination of keys. Each <strong lang="ja">差</strong> (Difference) is the right value minus the left.</p>
+          <a class="preview" href="screens/result.png">
+            <img src="screens/result.png" width="1220" height="780" loading="lazy" alt="Group 01, a, x has two rows on the left and three on the right. Group 01, a, y has one on each side.">
+            Enlarge screenshot <span aria-hidden="true">↗</span>
+          </a>
+          <p>For <code>01, a, x</code>, units rise from 5 to 8 (+3), while both scores are 120. For <code>01, a, y</code>, the score drops from 80 to 70 (−10). Scroll right to see the distinct tag count for <code>01, a, x</code> rise from 1 to 2.</p>
+          <p>Select <code>01, a, x</code> and click the filename marked <strong lang="ja">右</strong> (Right). You’ll see three rows with 2, 2 and 4 units. Return to the comparison and choose <strong lang="ja">左</strong> (Left) to check the other side.</p>
+        </section>
+        <section id="export">
+          <h2>Copy cells or save a separate file</h2>
+          <p>To copy a range, drag across cells and press Ctrl+C on Windows or Command+C on Mac. Hold Shift with the shortcut to include headers.</p>
+          <p>To save a table, select its tab and click <strong lang="ja">出力</strong> (Export). Check the row and column counts. Even if you select only a few cells, the export includes every column and all matching rows across pages in the current order.</p>
+          <a class="preview" href="screens/export.png">
+            <img src="screens/export.png" width="1220" height="780" loading="lazy" alt="Export dialog with row and column counts, header and UTF-8 BOM options, and CSV and TSV buttons.">
+            Enlarge screenshot <span aria-hidden="true">↗</span>
+          </a>
+          <p>Select <strong lang="ja">見出しを含める</strong> (Include headers) and <strong lang="ja">UTF-8 BOM 付き</strong> (Add a UTF-8 BOM) as needed. Click <strong lang="ja">CSV を保存</strong> or <strong lang="ja">TSV を保存</strong> and save under a new filename.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+  <footer class="wrap">
+    <a href="en.html#download">Download seere</a>
+    <a href="https://github.com/tokyo-rights-service/seere">GitHub <span aria-hidden="true">↗</span></a>
+    <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
+  </footer>
+</body>
+</html>

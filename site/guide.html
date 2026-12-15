@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>seere の使い方 — サンプルと画面で学ぶ操作ガイド</title>
+  <meta name="description" content="seere で CSV・TSV・TXT・XLSX を開き、行を絞り込んで集計し、2つの表の差を調べる手順を、実際の画面と練習用ファイルで紹介します。">
+  <link rel="canonical" href="https://seere.rights.tokyo/guide">
+  <link rel="alternate" hreflang="ja" href="https://seere.rights.tokyo/guide">
+  <link rel="alternate" hreflang="en" href="https://seere.rights.tokyo/guide-en">
+  <link rel="alternate" hreflang="ko" href="https://seere.rights.tokyo/guide-ko">
+  <link rel="alternate" hreflang="zh-CN" href="https://seere.rights.tokyo/guide-zh-CN">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body id="top">
+  <header class="wrap">
+    <a class="logo" href="index.html" aria-label="seere ホーム">
+      <span class="wings"></span><span class="wordmark"></span>
+    </a>
+    <nav aria-label="言語">
+      <a lang="ja" hreflang="ja" href="guide.html" aria-current="page">日本語</a>
+      <a lang="en" hreflang="en" href="guide-en.html">English</a>
+      <a lang="ko" hreflang="ko" href="guide-ko.html">한국어</a>
+      <a lang="zh-CN" hreflang="zh-CN" href="guide-zh-CN.html">简体中文</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <div class="start">
+      <a href="index.html">← seere トップ</a>
+      <h1>seere <span>の使い方</span></h1>
+      <p>まずは在庫表を開いて、入庫数を確認しましょう。次に、列の並びが違う2つの CSV を比較して、差が出た行を探します。画面をクリックすると拡大できます。</p>
+      <div class="samples">
+        <strong>練習用ファイル</strong>
+        <a href="examples/multiple-tables.tsv" download>multiple-tables.tsv ↓</a>
+        <a href="examples/left.csv" download>left.csv ↓</a>
+        <a href="examples/right.csv" download>right.csv ↓</a>
+      </div>
+    </div>
+    <div class="manual">
+      <nav aria-label="目次">
+        <a href="#open">表を開く</a>
+        <a href="#filter">絞り込みと合計</a>
+        <a href="#values">値ごとの件数</a>
+        <a href="#compare">比較の設定</a>
+        <a href="#result">差と明細の確認</a>
+        <a href="#export">コピーと出力</a>
+      </nav>
+      <article>
+        <section id="open">
+          <h2>表を開く</h2>
+          <p><code>multiple-tables.tsv</code> をウィンドウにドラッグするか、<strong>ファイルを開く</strong> から選びます。プレビューが終わったら <strong>表1</strong> を選びます。8行の下に入庫の合計 239、出庫の合計 109 が表示されます。</p>
+          <a class="preview" href="screens/tables.png">
+            <img src="screens/tables.png" width="1220" height="780" alt="在庫表の表1。商品ID 001〜008 の入庫数と出庫数、最下部の合計。">
+            画面を拡大 <span aria-hidden="true">↗</span>
+          </a>
+          <p><strong>表2</strong> は棚卸数の表です。作成日などは <strong>付帯情報</strong>、元の並びは <strong>全体</strong> で確認できます。範囲が違うときは <strong>表の範囲を編集</strong> で行・列と見出しの行数を指定し、<strong>表を追加</strong> を押します。</p>
+          <details>
+            <summary>文字化けや列のずれがあるとき、Excel のシートを変えたいとき</summary>
+            <p><strong>読込設定</strong> で、CSV・TSV・区切り付き TXT は文字コードと区切り文字、XLSX はシートを選び、<strong>新しいタブで開く</strong> を押します。練習用ファイルはすべて UTF-8 で、TSV はタブ、CSV はカンマ区切りです。</p>
+            <p>XLSX は保存済みの値を読みます。数式は再計算せず、表示書式で付けた先頭のゼロは反映されません。</p>
+          </details>
+        </section>
+        <section id="filter">
+          <h2>行を絞って合計を見る</h2>
+          <p>在庫表のタブを閉じ、<code>left.csv</code> と <code>right.csv</code> を順に開きます。<code>right.csv</code> を選ぶと、4行の <strong>個数</strong> の合計は 12 です。<strong>タイプ</strong> の列見出しを選び、条件を <strong>含む</strong> にして <code>x</code> を入力し、<strong>適用</strong> を押します。3行に絞られ、合計は 8 になります。</p>
+          <a class="preview" href="screens/filtered.png">
+            <img src="screens/filtered.png" width="1220" height="780" loading="lazy" alt="タイプが x の3行。個数は 2、2、4 で合計 8、スコアは合計 120。">
+            画面を拡大 <span aria-hidden="true">↗</span>
+          </a>
+          <p>数字の列は最初から <strong>合計</strong> がオンです。集計対象はページをまたいで条件に合う全行です。<code>01</code> などのコードは <strong>数字とする</strong> をオフにして文字として区別します。</p>
+          <details>
+            <summary>複数の条件で絞り込む・並べ替える</summary>
+            <p>同じ列で <code>y</code> を入力し <strong>ORで追加</strong> を押すと、x または y の4行になります。<strong>置き換え</strong> または Enter でその列の条件を上書きできます。別の列にも条件を付けると、両方の列の条件を満たす行だけが残ります。</p>
+            <p>列を選んで <strong>昇順</strong> または <strong>降順</strong> を押します。Shift を押しながら次の列の並び順を選ぶと、同じ値の行をさらに並べ替えられます。<strong>元の順序</strong> で戻せます。</p>
+          </details>
+        </section>
+        <section id="values">
+          <h2>値ごとの件数を調べる</h2>
+          <p><code>right.csv</code> で <strong>列条件を解除</strong> を押して4行に戻します。<strong>ラベル</strong> 列を選び、<strong>ユニーク件数</strong> をオンにすると、空欄を除いた値の種類数が分かります。<strong>値の一覧</strong> を押すと、値と出現件数が別のタブに開きます。</p>
+          <a class="preview" href="screens/values.png">
+            <img src="screens/values.png" width="1220" height="780" loading="lazy" alt="ラベルの一覧。p と q がそれぞれ2件ずつ。">
+            画面を拡大 <span aria-hidden="true">↗</span>
+          </a>
+          <p><code>q</code> の行を選んで <strong>該当行</strong> を押すと、元の2行を確認できます。セルをダブルクリックすると、長い値も全文を読めます。</p>
+        </section>
+        <section id="compare">
+          <h2>2つの表を対応させる</h2>
+          <p><code>left.csv</code> のタブに戻り、<strong>集計して比較</strong> を押します。比較には各表の絞り込みが反映されます。左に <code>left.csv</code>（3件）、右に <code>right.csv</code>（4件）の元の表を選びます。左右が逆なら <strong>入替</strong> を押します。</p>
+          <p><strong>グループ化する列</strong> と <strong>集計項目</strong> でそれぞれ <strong>＋ 追加</strong> を使って3組ずつ作ります。下の表の上3組は文字のままにし、下3組は集計方法を選びます。</p>
+          <table>
+            <thead><tr><th>左</th><th>右</th><th>用途</th></tr></thead>
+            <tbody lang="ja">
+              <tr><td>グループ</td><td>グループ番号</td><td>キー 1</td></tr>
+              <tr><td>区分</td><td>分類</td><td>キー 2</td></tr>
+              <tr><td>種別</td><td>タイプ</td><td>キー 3</td></tr>
+              <tr><td>数量</td><td>個数</td><td>合計</td></tr>
+              <tr><td>得点</td><td>スコア</td><td>合計</td></tr>
+              <tr><td>タグ</td><td>ラベル</td><td>ユニーク件数</td></tr>
+            </tbody>
+          </table>
+          <a class="preview" href="screens/compare.png">
+            <img src="screens/compare.png" width="1220" height="780" loading="lazy" alt="集計して比較の設定。3列をキーにして個数とスコアを合計し、ラベルの種類を数える。">
+            画面を拡大 <span aria-hidden="true">↗</span>
+          </a>
+        </section>
+        <section id="result">
+          <h2>差が出たグループの明細を見る</h2>
+          <p><strong>比較を実行</strong> を押すと、キーの組み合わせごとに1行ずつ、計2行が表示されます。<strong>差</strong> は右の値から左の値を引いた結果です。</p>
+          <a class="preview" href="screens/result.png">
+            <img src="screens/result.png" width="1220" height="780" loading="lazy" alt="集計比較の結果。01・a・x は左2行と右3行、01・a・y は左右1行ずつ。">
+            画面を拡大 <span aria-hidden="true">↗</span>
+          </a>
+          <p><code>01, a, x</code> の数量は左 5、右 8 で差は +3。得点はどちらも 120 です。一方、<code>01, a, y</code> の得点は 80 から 70 に減り、差は −10 です。右にスクロールすると、<code>01, a, x</code> のタグの種類が 1 から 2 に増えたことも確認できます。</p>
+          <p><code>01, a, x</code> の行を選び、<strong>右</strong> のファイル名を押してみましょう。個数が 2、2、4 の3行が開きます。<strong>左</strong> の明細と見比べると差の内訳が分かります。</p>
+        </section>
+        <section id="export">
+          <h2>コピーする・別のファイルに保存する</h2>
+          <p>一部のセルだけを使うには、範囲をドラッグして Windows では Ctrl+C、Mac では Command+C を押します。Shift も押すと見出しを含めてコピーできます。</p>
+          <p>表全体を保存するには、保存したいタブで <strong>出力</strong> を押します。選択範囲にかかわらず、条件に合う全ページの全列が現在の並び順で出力されます。件数と列数を確認しましょう。</p>
+          <a class="preview" href="screens/export.png">
+            <img src="screens/export.png" width="1220" height="780" loading="lazy" alt="抽出結果を出力する画面。件数と列数、見出しと UTF-8 BOM の設定、CSV と TSV の保存ボタン。">
+            画面を拡大 <span aria-hidden="true">↗</span>
+          </a>
+          <p>必要に応じて <strong>見出しを含める</strong> と <strong>UTF-8 BOM 付き</strong> を選びます。<strong>CSV を保存</strong> または <strong>TSV を保存</strong> を押し、元のファイルとは別の名前で保存します。</p>
+        </section>
+      </article>
+    </div>
+  </main>
+  <footer class="wrap">
+    <a href="index.html#download">seere をダウンロード</a>
+    <a href="https://github.com/tokyo-rights-service/seere">GitHub <span aria-hidden="true">↗</span></a>
+    <a href="#top">上に戻る <span aria-hidden="true">↑</span></a>
+  </footer>
+</body>
+</html>

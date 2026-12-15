@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>seere — 큰 표도 빠르게 살펴보세요</title>
-  <meta name="description" content="seere는 대용량 CSV나 Excel 파일을 불러오는 동안 첫 몇 행을 바로 보여 줍니다. 로딩이 끝나면 필요한 행만 골라 합계와 건수를 확인하세요. 원본 파일은 그대로 유지됩니다.">
+  <meta name="description" content="seere는 누구나 무료로 사용할 수 있는 오픈 소스 표 뷰어입니다. 대용량 CSV나 Excel 파일을 불러오는 동안에도 첫 몇 행을 바로 볼 수 있습니다. 로딩이 끝나면 필요한 행만 골라 합계와 건수를 확인하세요. 원본 파일은 그대로 유지됩니다.">
   <link rel="canonical" href="https://seere.rights.tokyo/ko">
   <link rel="alternate" hreflang="ja" href="https://seere.rights.tokyo/">
   <link rel="alternate" hreflang="en" href="https://seere.rights.tokyo/en">
@@ -30,10 +30,13 @@
       <div>
         <p class="formats">CSV <i aria-hidden="true">✦</i> TSV <i aria-hidden="true">✦</i> TXT <i aria-hidden="true">✦</i> XLSX</p>
         <h1>표를 열고<br><span>빠르게 살펴보세요.</span></h1>
-        <p class="intro">seere는 대용량 CSV나 Excel 파일을 불러오는 동안 첫 몇 행을 바로 보여 줍니다. 로딩이 끝나면 필요한 행만 골라 합계와 건수를 확인하세요. 원본 파일은 그대로 유지됩니다.</p>
+        <p class="intro"><strong>seere는 누구나 무료로 사용할 수 있는 오픈 소스 표 뷰어입니다.</strong> 대용량 CSV나 Excel 파일을 불러오는 동안에도 첫 몇 행을 바로 볼 수 있습니다. 로딩이 끝나면 필요한 행만 골라 합계와 건수를 확인하세요. 원본 파일은 그대로 유지됩니다.</p>
         <div class="actions">
           <a class="button" href="#download">다운로드 <span aria-hidden="true">↓</span></a>
-          <a href="#guide">기본 사용법 <span aria-hidden="true">↓</span></a>
+          <div>
+            <a href="guide-ko.html">자세한 사용법 <span aria-hidden="true">→</span></a>
+            <a href="https://github.com/tokyo-rights-service/seere">GitHub <span aria-hidden="true">↗</span></a>
+          </div>
         </div>
       </div>
       <div class="flight" aria-hidden="true">
@@ -51,6 +54,7 @@
             <img src="totals.png" width="1220" height="780" loading="lazy" alt="예시 데이터 4행과 하단에 표시된 수량 합계 12, 점수 합계 190">
             화면 확대 <span aria-hidden="true">↗</span>
           </a>
+          <a href="guide-ko.html">화면 예시와 함께 사용법 보기 <span aria-hidden="true">→</span></a>
         </div>
         <ol>
           <li>
@@ -59,7 +63,7 @@
           </li>
           <li>
             <h3>행 필터링</h3>
-            <p>열을 선택한 뒤 조건과 값을 지정하고 <strong lang="ja">適用</strong>을 누르세요. <strong lang="ja">列条件を解除</strong>를 누르면 모든 행이 다시 표시됩니다.</p>
+            <p>열을 선택한 뒤 조건과 값을 지정하고 <strong lang="ja">適用</strong>을 누르세요. <strong lang="ja">列条件を解除</strong>를 누르면 모든 열의 필터가 해제됩니다.</p>
           </li>
           <li>
             <h3>합계 확인</h3>

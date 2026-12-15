@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>seere 使用指南 — 跟着示例和截图学习操作</title>
+  <meta name="description" content="跟着实际截图和示例文件，学习如何使用 seere 打开 CSV、TSV、TXT 和 XLSX 文件，筛选数据、汇总数值并找出两张表之间的差异。">
+  <link rel="canonical" href="https://seere.rights.tokyo/guide-zh-CN">
+  <link rel="alternate" hreflang="ja" href="https://seere.rights.tokyo/guide">
+  <link rel="alternate" hreflang="en" href="https://seere.rights.tokyo/guide-en">
+  <link rel="alternate" hreflang="ko" href="https://seere.rights.tokyo/guide-ko">
+  <link rel="alternate" hreflang="zh-CN" href="https://seere.rights.tokyo/guide-zh-CN">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body id="top">
+  <header class="wrap">
+    <a class="logo" href="zh-CN.html" aria-label="seere 首页">
+      <span class="wings"></span><span class="wordmark"></span>
+    </a>
+    <nav aria-label="语言">
+      <a lang="ja" hreflang="ja" href="guide.html">日本語</a>
+      <a lang="en" hreflang="en" href="guide-en.html">English</a>
+      <a lang="ko" hreflang="ko" href="guide-ko.html">한국어</a>
+      <a lang="zh-CN" hreflang="zh-CN" href="guide-zh-CN.html" aria-current="page">简体中文</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <div class="start">
+      <a href="zh-CN.html">← seere 首页</a>
+      <h1>seere <span>使用指南</span></h1>
+      <p>先打开库存表，查看入库数量。然后比较两个列顺序不同的 CSV 文件，找出有差异的行。应用界面为日语。点击截图即可放大。</p>
+      <div class="samples">
+        <strong>练习文件</strong>
+        <a href="examples/multiple-tables.tsv" download>multiple-tables.tsv ↓</a>
+        <a href="examples/left.csv" download>left.csv ↓</a>
+        <a href="examples/right.csv" download>right.csv ↓</a>
+      </div>
+    </div>
+    <div class="manual">
+      <nav aria-label="目录">
+        <a href="#open">打开表格</a>
+        <a href="#filter">筛选与求和</a>
+        <a href="#values">统计出现次数</a>
+        <a href="#compare">设置对比条件</a>
+        <a href="#result">查看差异与明细</a>
+        <a href="#export">复制与导出</a>
+      </nav>
+      <article>
+        <section id="open">
+          <h2>打开表格</h2>
+          <p>把 <code>multiple-tables.tsv</code> 拖入窗口，或点击 <strong lang="ja">ファイルを開く</strong>（打开文件）选择文件。预览结束后，选择 <strong lang="ja">表1</strong>（表 1）。在 8 行数据下方，可以看到入库总数为 239，出库总数为 109。</p>
+          <a class="preview" href="screens/tables.png">
+            <img src="screens/tables.png" width="1220" height="780" alt="库存表中的表 1，列出了商品编号 001 至 008 的入库和出库数量，底部显示合计。">
+            放大截图 <span aria-hidden="true">↗</span>
+          </a>
+          <p><strong lang="ja">表2</strong>（表 2）列出实际盘点数量。点击 <strong lang="ja">付帯情報</strong>（附加信息）可查看创建日期等信息，点击 <strong lang="ja">全体</strong>（全部）可查看原始行顺序。如果表格范围不对，请点击 <strong lang="ja">表の範囲を編集</strong>（编辑表格范围），指定行列范围和表头行数，再点击 <strong lang="ja">表を追加</strong>（添加表格）。</p>
+          <details>
+            <summary>解决乱码或列错位问题，切换 Excel 工作表</summary>
+            <p>打开 <strong lang="ja">読込設定</strong>（读取设置）。对于 CSV、TSV 和带分隔符的 TXT 文件，选择字符编码和分隔符。对于 XLSX 文件，选择工作表。然后点击 <strong lang="ja">新しいタブで開く</strong>（在新标签页中打开）。练习文件均使用 UTF-8 编码，TSV 用制表符分隔，CSV 用逗号分隔。</p>
+            <p>seere 读取 XLSX 文件中已保存的值。它不会重新计算公式，也不会显示通过单元格格式添加的前导零。</p>
+          </details>
+        </section>
+        <section id="filter">
+          <h2>筛选数据并查看合计</h2>
+          <p>关闭库存表标签页，依次打开 <code>left.csv</code> 和 <code>right.csv</code>。选择 <code>right.csv</code> 标签页，4 行数据的 <strong lang="ja">個数</strong>（数量）合计为 12。点击 <strong lang="ja">タイプ</strong>（类型）列的表头，将条件设为 <strong lang="ja">含む</strong>（包含），输入 <code>x</code>，再点击 <strong lang="ja">適用</strong>（应用）。筛选后剩下 3 行，合计为 8。</p>
+          <a class="preview" href="screens/filtered.png">
+            <img src="screens/filtered.png" width="1220" height="780" loading="lazy" alt="类型为 x 的 3 行数据，数量分别为 2、2、4，合计为 8，分数合计为 120。">
+            放大截图 <span aria-hidden="true">↗</span>
+          </a>
+          <p>数值列默认开启 <strong lang="ja">合計</strong>（求和），统计范围包括所有页面中符合条件的行。对于 <code>01</code> 这样的编码，请取消勾选 <strong lang="ja">数字とする</strong>（视为数字），以便按文本区分带前导零的编码。</p>
+          <details>
+            <summary>组合多个筛选条件，按多列排序</summary>
+            <p>在同一列输入 <code>y</code>，点击 <strong lang="ja">ORで追加</strong>（添加“或”条件），即可看到包含 x 或 y 的 4 行数据。点击 <strong lang="ja">置き換え</strong>（替换）或按 Enter 键可覆盖该列的全部条件。如果再为另一列设置条件，只有同时满足两列条件的行才会保留。</p>
+            <p>选中一列，点击 <strong lang="ja">昇順</strong>（升序）或 <strong lang="ja">降順</strong>（降序）。按住 Shift 键选择下一列的排序方式，就能对第一列中值相同的行进一步排序。点击 <strong lang="ja">元の順序</strong>（原始顺序）即可恢复。</p>
+          </details>
+        </section>
+        <section id="values">
+          <h2>统计每个值的出现次数</h2>
+          <p>在 <code>right.csv</code> 中点击 <strong lang="ja">列条件を解除</strong>（清除列筛选条件），恢复显示全部 4 行。选中 <strong lang="ja">ラベル</strong>（标签）列，勾选 <strong lang="ja">ユニーク件数</strong>（不同值的数量），查看除空白外共有多少种值。点击 <strong lang="ja">値の一覧</strong>（值列表），即可在新标签页中查看每个值及其出现次数。</p>
+          <a class="preview" href="screens/values.png">
+            <img src="screens/values.png" width="1220" height="780" loading="lazy" alt="标签列表中，p 和 q 各出现 2 次。">
+            放大截图 <span aria-hidden="true">↗</span>
+          </a>
+          <p>选中 <code>q</code> 所在的行，点击 <strong lang="ja">該当行</strong>（对应行）即可查看原表中对应的两行数据。双击单元格可以查看较长内容的全文。</p>
+        </section>
+        <section id="compare">
+          <h2>设置两张表的列对应关系</h2>
+          <p>返回 <code>left.csv</code> 标签页，点击 <strong lang="ja">集計して比較</strong>（汇总并比较）。比较时会沿用各表的筛选条件。请选择原始表格，左侧选 <code>left.csv</code>（3 行），右侧选 <code>right.csv</code>（4 行）。如果左右顺序颠倒，请点击 <strong lang="ja">入替</strong>（互换）。</p>
+          <p>在 <strong lang="ja">グループ化する列</strong>（分组列）和 <strong lang="ja">集計項目</strong>（汇总项）中分别点击 <strong lang="ja">＋ 追加</strong>（添加），各设 3 对列。下表中，前 3 对列保持为文本，后 3 对列按表中所示选择汇总方式。</p>
+          <table>
+            <thead><tr><th>左侧</th><th>右侧</th><th>用途</th></tr></thead>
+            <tbody lang="ja">
+              <tr><td>グループ</td><td>グループ番号</td><td lang="zh-CN">分组键 1</td></tr>
+              <tr><td>区分</td><td>分類</td><td lang="zh-CN">分组键 2</td></tr>
+              <tr><td>種別</td><td>タイプ</td><td lang="zh-CN">分组键 3</td></tr>
+              <tr><td>数量</td><td>個数</td><td>合計</td></tr>
+              <tr><td>得点</td><td>スコア</td><td>合計</td></tr>
+              <tr><td>タグ</td><td>ラベル</td><td>ユニーク件数</td></tr>
+            </tbody>
+          </table>
+          <a class="preview" href="screens/compare.png">
+            <img src="screens/compare.png" width="1220" height="780" loading="lazy" alt="汇总比较设置。使用 3 列作为分组键，分别计算数量和分数的合计，并统计标签种类数。">
+            放大截图 <span aria-hidden="true">↗</span>
+          </a>
+        </section>
+        <section id="result">
+          <h2>查看有差异的分组明细</h2>
+          <p>点击 <strong lang="ja">比較を実行</strong>（执行比较），每种分组键组合显示一行，共两行。<strong lang="ja">差</strong>（差值）是右侧的值减去左侧的值。</p>
+          <a class="preview" href="screens/result.png">
+            <img src="screens/result.png" width="1220" height="780" loading="lazy" alt="汇总比较结果。01、a、x 组左侧有 2 行，右侧有 3 行。01、a、y 组两侧各有 1 行。">
+            放大截图 <span aria-hidden="true">↗</span>
+          </a>
+          <p><code>01, a, x</code> 组的数量左侧为 5，右侧为 8，差值为 +3。两侧的分数都是 120。<code>01, a, y</code> 组的分数则从 80 降至 70，差值为 −10。向右滚动，还可以看到 <code>01, a, x</code> 组的标签种类从 1 种增加到了 2 种。</p>
+          <p>选中 <code>01, a, x</code> 所在的行，点击 <strong lang="ja">右</strong>（右侧）旁的文件名，即可看到数量分别为 2、2、4 的 3 行数据。与 <strong lang="ja">左</strong>（左侧）的明细对照，就能了解差值的来源。</p>
+        </section>
+        <section id="export">
+          <h2>复制数据或另存为新文件</h2>
+          <p>如果只需要部分单元格，拖动鼠标选中范围，在 Windows 上按 Ctrl+C，在 Mac 上按 Command+C。同时按住 Shift 键可以连同表头一起复制。</p>
+          <p>要保存整张表格，请在相应的标签页点击 <strong lang="ja">出力</strong>（导出）。无论当前选中了哪些单元格，都会按当前顺序导出所有页面中符合条件的行，包含所有列。请核对行数和列数。</p>
+          <a class="preview" href="screens/export.png">
+            <img src="screens/export.png" width="1220" height="780" loading="lazy" alt="导出筛选结果的窗口，显示行数和列数、表头和 UTF-8 BOM 选项，以及保存为 CSV 或 TSV 的按钮。">
+            放大截图 <span aria-hidden="true">↗</span>
+          </a>
+          <p>根据需要勾选 <strong lang="ja">見出しを含める</strong>（包含表头）和 <strong lang="ja">UTF-8 BOM 付き</strong>（带 UTF-8 BOM）。点击 <strong lang="ja">CSV を保存</strong>（保存为 CSV）或 <strong lang="ja">TSV を保存</strong>（保存为 TSV），使用与原文件不同的名称保存。</p>
+        </section>
+      </article>
+    </div>
+  </main>
+  <footer class="wrap">
+    <a href="zh-CN.html#download">下载 seere</a>
+    <a href="https://github.com/tokyo-rights-service/seere">GitHub <span aria-hidden="true">↗</span></a>
+    <a href="#top">返回顶部 <span aria-hidden="true">↑</span></a>
+  </footer>
+</body>
+</html>

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>seere — 快速查看大型表格</title>
-  <meta name="description" content="seere 在加载大型 CSV 或 Excel 文件时，会先显示开头几行。加载完成后，你可以筛选所需的行，查看合计和记录数。原始文件保持不变。">
+  <meta name="description" content="seere 是一款开源表格查看器，任何人都可以免费使用。加载大型 CSV 或 Excel 文件时，你可以先查看开头几行。加载完成后，即可筛选所需的行，查看合计和记录数。原始文件保持不变。">
   <link rel="canonical" href="https://seere.rights.tokyo/zh-CN">
   <link rel="alternate" hreflang="ja" href="https://seere.rights.tokyo/">
   <link rel="alternate" hreflang="en" href="https://seere.rights.tokyo/en">
@@ -30,10 +30,13 @@
       <div>
         <p class="formats">CSV <i aria-hidden="true">✦</i> TSV <i aria-hidden="true">✦</i> TXT <i aria-hidden="true">✦</i> XLSX</p>
         <h1>打开表格，<br><span>快速查找数据。</span></h1>
-        <p class="intro">seere 在加载大型 CSV 或 Excel 文件时，会先显示开头几行。加载完成后，你可以筛选所需的行，查看合计和记录数。原始文件保持不变。</p>
+        <p class="intro"><strong>seere 是一款开源表格查看器，任何人都可以免费使用。</strong> 加载大型 CSV 或 Excel 文件时，你可以先查看开头几行。加载完成后，即可筛选所需的行，查看合计和记录数。原始文件保持不变。</p>
         <div class="actions">
           <a class="button" href="#download">下载 <span aria-hidden="true">↓</span></a>
-          <a href="#guide">基本操作 <span aria-hidden="true">↓</span></a>
+          <div>
+            <a href="guide-zh-CN.html">详细使用指南 <span aria-hidden="true">→</span></a>
+            <a href="https://github.com/tokyo-rights-service/seere">GitHub <span aria-hidden="true">↗</span></a>
+          </div>
         </div>
       </div>
       <div class="flight" aria-hidden="true">
@@ -51,6 +54,7 @@
             <img src="totals.png" width="1220" height="780" loading="lazy" alt="示例表格中有四行数据，底部显示数量合计为 12，分数合计为 190。">
             放大查看 <span aria-hidden="true">↗</span>
           </a>
+          <a href="guide-zh-CN.html">查看图文操作指南 <span aria-hidden="true">→</span></a>
         </div>
         <ol>
           <li>
@@ -59,7 +63,7 @@
           </li>
           <li>
             <h3>筛选行</h3>
-            <p>选中一列，设置条件并输入要查找的值，然后点击<strong lang="ja">適用</strong>。点击<strong lang="ja">列条件を解除</strong>可重新显示所有行。</p>
+            <p>选中一列，设置条件并输入要查找的值，然后点击<strong lang="ja">適用</strong>。点击<strong lang="ja">列条件を解除</strong>可清除所有列的筛选条件。</p>
           </li>
           <li>
             <h3>查看合计</h3>
