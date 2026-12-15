@@ -13,7 +13,7 @@ impl Worker {
     ) -> Result<Table> {
         // All keeps original source positions, including header and trailer records.
         let all = Part {
-            label: "全体".into(),
+            label: Kind::All.label(0),
             start: first,
             end: last,
             first: 1,
@@ -24,7 +24,7 @@ impl Worker {
         };
         if parts.is_empty() {
             parts.push(Part {
-                label: "表1".into(),
+                label: Kind::Data.label(1),
                 kind: Kind::Data,
                 headers: 1,
                 ..all.clone()
@@ -61,7 +61,12 @@ impl Worker {
     pub fn region(&self, raw: &Table, part: &Part) -> Result<Table> {
         ensure!(
             raw.projection.is_none() && part.kind == Kind::Data,
-            "元の表から範囲を指定してください"
+            tr!(
+                "元の表から範囲を指定してください",
+                "Select a range in the source table",
+                "请在原表中选择范围",
+                "원본 표에서 범위를 지정하세요"
+            )
         );
         self.project(raw, part, None)
     }
@@ -71,7 +76,15 @@ impl Worker {
     }
     fn bounds(&self, raw: &Table, start: u64, end: u64) -> Result<(u64, u64)> {
         let bounds=self.db.query_row(&format!("SELECT coalesce(min(rid),0),coalesce(max(rid),0) FROM {} WHERE line BETWEEN {start} AND {end}",raw.id()),[],|row|Ok((row.get::<_,u64>(0)?,row.get::<_,u64>(1)?)))?;
-        ensure!(bounds.0 > 0, "範囲内にレコードがありません");
+        ensure!(
+            bounds.0 > 0,
+            tr!(
+                "範囲内にレコードがありません",
+                "No records in this range",
+                "该范围内没有记录",
+                "범위 안에 레코드가 없습니다"
+            )
+        );
         Ok(bounds)
     }
 
@@ -79,22 +92,42 @@ impl Worker {
         let (start, end) = self.bounds(raw, p.start, p.end)?;
         let mut total = (end - start + 1)
             .checked_sub(p.headers as u64)
-            .context("見出しが範囲を超えています")?;
+            .context(tr!(
+                "見出しが範囲を超えています",
+                "Headers extend beyond the range",
+                "表头超出范围",
+                "머리글이 범위를 벗어납니다"
+            ))?;
         if let Some((a, b)) = p.exclude {
             ensure!(
                 p.start <= a && a <= b && b <= p.end,
-                "除外する区間を確認してください"
+                tr!(
+                    "除外する区間を確認してください",
+                    "Check the range to exclude",
+                    "请检查要排除的范围",
+                    "제외할 범위를 확인하세요"
+                )
             );
             let (lo, hi) = self.bounds(raw, a, b)?;
             ensure!(
                 lo >= start + p.headers as u64,
-                "見出しと重ならない明細の区間を指定してください"
+                tr!(
+                    "見出しと重ならない明細の区間を指定してください",
+                    "Select data rows that do not overlap the headers",
+                    "请选择与表头不重叠的明细行",
+                    "머리글과 겹치지 않는 데이터 행을 지정하세요"
+                )
             );
             total -= hi - lo + 1;
         }
         ensure!(
             p.first >= 1 && p.first <= p.last && p.last <= raw.names.len(),
-            "列範囲を確認してください"
+            tr!(
+                "列範囲を確認してください",
+                "Check the column range",
+                "请检查列范围",
+                "열 범위를 확인하세요"
+            )
         );
         let end_col = p.last.min(p.first + 7);
         let columns = (p.first - 1..end_col)
@@ -128,7 +161,12 @@ impl Worker {
                 && p.first >= 1
                 && p.first <= p.last
                 && p.last <= raw.names.len(),
-            "表の範囲が正しくありません"
+            tr!(
+                "表の範囲が正しくありません",
+                "Invalid table range",
+                "表格范围无效",
+                "표 범위가 잘못되었습니다"
+            )
         );
         let width = p.last - p.first + 1;
         let id = raw.id();
@@ -137,11 +175,24 @@ impl Worker {
         } else {
             self.bounds(raw, p.start, p.end)?
         };
-        ensure!(start != 0 && end >= start, "範囲内にレコードがありません");
+        ensure!(
+            start != 0 && end >= start,
+            tr!(
+                "範囲内にレコードがありません",
+                "No records in this range",
+                "该范围内没有记录",
+                "범위 안에 레코드가 없습니다"
+            )
+        );
         let skip = start - 1 + p.headers as u64;
         ensure!(
             skip <= end,
-            "見出しの行数が選択範囲のレコード数を超えています"
+            tr!(
+                "見出しの行数が選択範囲のレコード数を超えています",
+                "More header rows than records in the selected range",
+                "表头行数超过所选范围的记录数",
+                "머리글 행 수가 선택 범위의 레코드 수를 초과합니다"
+            )
         );
         let columns = (p.first - 1..p.last)
             .enumerate()
@@ -162,7 +213,15 @@ impl Worker {
                         && *name != value
                     {
                         size += value.len();
-                        ensure!(size <= 64 * 1024 * 1024, "見出しが大きすぎます");
+                        ensure!(
+                            size <= 64 * 1024 * 1024,
+                            tr!(
+                                "見出しが大きすぎます",
+                                "Headers are too large",
+                                "表头过大",
+                                "머리글이 너무 큽니다"
+                            )
+                        );
                         if !name.is_empty() {
                             name.push_str(" / ");
                         }
@@ -173,16 +232,29 @@ impl Worker {
         }
         for (j, name) in names.iter_mut().enumerate() {
             if name.is_empty() && (!raw.sheets.is_empty() || p.headers == 0) {
-                *name = format!("列{}", p.first + j);
+                *name = trf!("列{}", "Column {}", "列{}", "열 {}", p.first + j);
             }
         }
         let (removed, offset, filter) = if let Some((a, b)) = p.exclude {
             ensure!(
                 p.start <= a && a <= b && b <= p.end,
-                "除外する区間を確認してください"
+                tr!(
+                    "除外する区間を確認してください",
+                    "Check the range to exclude",
+                    "请检查要排除的范围",
+                    "제외할 범위를 확인하세요"
+                )
             );
             let (lo, hi) = self.bounds(raw, a, b)?;
-            ensure!(lo > skip, "見出しと重ならない明細の区間を指定してください");
+            ensure!(
+                lo > skip,
+                tr!(
+                    "見出しと重ならない明細の区間を指定してください",
+                    "Select data rows that do not overlap the headers",
+                    "请选择与表头不重叠的明细行",
+                    "머리글과 겹치지 않는 데이터 행을 지정하세요"
+                )
+            );
             let n = hi - lo + 1;
             (
                 n,
@@ -229,7 +301,12 @@ impl Worker {
                 } else if let Some(a) = col.as_any().downcast_ref::<StringViewArray>() {
                     a.iter().flatten().for_each(|v| profile.observe(v));
                 } else {
-                    bail!("範囲の列形式を判別できません");
+                    bail!(tr!(
+                        "範囲の列形式を判別できません",
+                        "Cannot identify the column format in this range",
+                        "无法识别该范围内的列格式",
+                        "이 범위의 열 형식을 확인할 수 없습니다"
+                    ));
                 }
             }
         }

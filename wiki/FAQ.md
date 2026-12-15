@@ -2,19 +2,19 @@
 
 ## Why are totals or comparison unavailable?
 
-A preview shows only part of a table. Wait for import to finish and check for errors on the tab. **合計** (Sum) is available for numeric columns. **集計して比較** (Group and compare) needs two loaded tables, which can be in the same file. If the first attempt failed, adjust [import settings](Opening-files.md) and reopen the file in a new tab.
+A preview shows only part of a table. Wait for import to finish and check for errors on the tab. **Sum** is available for numeric columns. **Compare totals** needs two loaded tables, which can be in the same file. If the first attempt failed, adjust [import settings](Opening-files.md) and reopen the file in a new tab.
 
 ## Why did a column stay in text mode?
 
-One padded code or nonnumeric entry anywhere in the column can change the final choice. For identifiers, leave the column as text. To locate unexpected values in a measurement column, enable **数字とする** and apply the **変換失敗** filter. Clear the filter afterward. **桁数超過** means the result exceeds the supported decimal precision.
+One padded code or nonnumeric entry anywhere in the column can change the final choice. For identifiers, leave the column as text. To locate unexpected values in a measurement column, enable **Treat as number** and apply the **Invalid** filter. Clear the filter afterward. **Overflow** means the result exceeds the supported decimal precision.
 
 ## Why do the total and the visible rows disagree?
 
-The footer includes matches on every page. Check the matching row count and each filter above the grid. On a detail tab, **選択したグループの明細** means the view is restricted to the chosen group. Return to the source tab for the whole table.
+The footer includes matches on every page. Check the matching row count and each filter above the grid. On a detail tab, **Selected group details** means the view is restricted to the chosen group. Return to the source tab for the whole table.
 
 ## Where does seere store working data?
 
-seere reads local files into a temporary DuckDB database on your computer. Normal shutdown removes the session database. A crash may leave temporary data behind. Use non-sensitive sample files when trying a development build.
+seere reads local files into a temporary DuckDB database on your computer. Normal shutdown removes the session database. A crash may leave temporary data behind. Use non-sensitive sample files when trying the preview.
 
 ## What if a large operation fails?
 

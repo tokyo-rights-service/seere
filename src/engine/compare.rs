@@ -13,14 +13,27 @@ pub struct Mapping {
 fn scale(m: &Mapping, lt: &Table, rt: &Table, numeric: bool) -> Result<usize> {
     ensure!(
         m.left < lt.names.len() && m.right < rt.names.len(),
-        "左右の列を選択してください"
+        tr!(
+            "左右の列を選択してください",
+            "Select columns on both sides",
+            "请选择左右两侧的列",
+            "양쪽 열을 선택하세요"
+        )
     );
     let scale = if numeric {
         lt.scales[m.left].max(rt.scales[m.right])
     } else {
         0
     };
-    ensure!(scale <= 38, "比較対象の数値が38桁に収まりません");
+    ensure!(
+        scale <= 38,
+        tr!(
+            "比較対象の数値が38桁に収まりません",
+            "A number to compare exceeds 38 digits",
+            "待比较的数值超过 38 位",
+            "비교할 숫자가 38자리를 초과합니다"
+        )
+    );
     Ok(scale)
 }
 
@@ -38,7 +51,12 @@ impl Worker {
     ) -> Result<Table> {
         ensure!(
             !keys.is_empty() && !metrics.is_empty(),
-            "キーと集計項目を1つ以上指定してください"
+            tr!(
+                "キーと集計項目を1つ以上指定してください",
+                "Select at least one key and one metric",
+                "请至少指定一个键和一个汇总项",
+                "키와 집계 항목을 각각 하나 이상 지정하세요"
+            )
         );
         let mut out = Table::new(self.retired.clone());
         out.max_payload =
@@ -49,7 +67,13 @@ impl Worker {
                 out.source.push(path.clone());
             }
         }
-        out.format = "集計比較（右 − 左）".into();
+        out.format = tr!(
+            "集計比較（右 − 左）",
+            "Comparison (right − left)",
+            "汇总比较（右 − 左）",
+            "집계 비교 (오른쪽 − 왼쪽)"
+        )
+        .into();
         let mut join = Vec::new();
         let mut result = Vec::new();
         let mut key_cols = Vec::new();
@@ -59,7 +83,12 @@ impl Worker {
                 !keys[..i]
                     .iter()
                     .any(|a| a.left == k.left || a.right == k.right),
-                "同じキー列を複数回指定できません"
+                tr!(
+                    "同じキー列を複数回指定できません",
+                    "Use each key column only once",
+                    "不能重复指定同一键列",
+                    "같은 키 열을 여러 번 지정할 수 없습니다"
+                )
             );
             scale(k, lt, rt, k.numeric)?;
             // A text key can still be interpreted as a number in a derived view.
@@ -69,8 +98,14 @@ impl Worker {
             join.push(format!("l.k{i}=r.k{i}"));
             result.push(format!("coalesce(l.k{i},r.k{i})"));
         }
-        out.names
-            .extend(["状態", "左行数", "右行数"].map(String::from));
+        out.names.extend(
+            [
+                tr!("状態", "Status", "状态", "상태"),
+                tr!("左行数", "Left rows", "左侧行数", "왼쪽 행 수"),
+                tr!("右行数", "Right rows", "右侧行数", "오른쪽 행 수"),
+            ]
+            .map(String::from),
+        );
         out.scales.extend([0; 3]);
         let mut triples = Vec::new();
         for (i, m) in metrics.iter().enumerate() {
@@ -78,14 +113,42 @@ impl Worker {
                 !metrics[..i]
                     .iter()
                     .any(|a| a.left == m.left && a.right == m.right && a.unique == m.unique),
-                "同じ集計項目が重複しています"
+                tr!(
+                    "同じ集計項目が重複しています",
+                    "Duplicate metric",
+                    "汇总项重复",
+                    "집계 항목이 중복되었습니다"
+                )
             );
             let s = scale(m, lt, rt, !m.unique)?;
-            let method = if m.unique { "種類" } else { "合計" };
+            let method = if m.unique {
+                Aggregate::Distinct
+            } else {
+                Aggregate::Sum
+            }
+            .label();
             out.names.extend([
-                format!("左 {} {method}", lt.names[m.left]),
-                format!("右 {} {method}", rt.names[m.right]),
-                format!("差 {} {method}", lt.names[m.left]),
+                trf!(
+                    "左 {} {method}",
+                    "Left {} {method}",
+                    "左 {} {method}",
+                    "왼쪽 {} {method}",
+                    lt.names[m.left]
+                ),
+                trf!(
+                    "右 {} {method}",
+                    "Right {} {method}",
+                    "右 {} {method}",
+                    "오른쪽 {} {method}",
+                    rt.names[m.right]
+                ),
+                trf!(
+                    "差 {} {method}",
+                    "Difference {} {method}",
+                    "差值 {} {method}",
+                    "차이 {} {method}",
+                    lt.names[m.left]
+                ),
             ]);
             out.scales.extend([s; 3]);
             let zero = if m.unique {
@@ -101,8 +164,8 @@ impl Worker {
             equality.push(format!("l.m{i}=r.m{i}"));
         }
         result.push(format!(
-            "CASE WHEN l.n IS NULL THEN '右のみ' WHEN r.n IS NULL THEN '左のみ'
-                              WHEN {} THEN '集計値一致' ELSE '差あり' END",
+            "CASE WHEN l.n IS NULL THEN ? WHEN r.n IS NULL THEN ?
+                              WHEN {} THEN ? ELSE ? END",
             equality.join(" AND ")
         ));
         result.extend(["l.n".into(), "r.n".into()]);
@@ -111,7 +174,10 @@ impl Worker {
 
         let mut params = Vec::new();
         let mut sides = Vec::new();
-        for (t, view, left, label) in [(lt, lv, true, "左"), (rt, rv, false, "右")] {
+        for (t, view, left, label) in [
+            (lt, lv, true, tr!("左", "Left", "左侧", "왼쪽")),
+            (rt, rv, false, tr!("右", "Right", "右侧", "오른쪽")),
+        ] {
             self.check()?;
             let (filter, values) = conditions(t, view)?;
             let mut fields = Vec::new();
@@ -154,9 +220,12 @@ impl Worker {
                         Ok((r.get(0)?, r.get(1)?))
                     })?;
             if let Some(line) = first {
-                bail!(
-                    "{label}の表に空のキー・合計対象の空欄・数値変換失敗が計{bad}行あります（先頭の元行 {line}）。条件を確認してください"
-                );
+                bail!(trf!(
+                    "{label}の表に空のキー・合計対象の空欄・数値変換失敗が計{bad}行あります（先頭の元行 {line}）。条件を確認してください",
+                    "{label} table has {bad} rows with blank keys, blank values to sum or invalid numbers. Check the conditions starting at source row {line}.",
+                    "{label}表有 {bad} 行存在空键、求和项为空或数字转换失败（首个原始行 {line}）。请检查条件。",
+                    "{label} 표에서 키나 합계 대상이 비어 있거나 숫자 변환에 실패한 행이 {bad}개입니다. 원본 {line}행부터 조건을 확인하세요."
+                ));
             }
             params.extend(values);
             sides.push(format!(
@@ -165,6 +234,16 @@ impl Worker {
             ));
         }
         self.check()?;
+        // The two filtered CTEs precede the status CASE in the SQL below.
+        params.extend(
+            [
+                tr!("右のみ", "Right only", "仅右侧", "오른쪽만"),
+                tr!("左のみ", "Left only", "仅左侧", "왼쪽만"),
+                tr!("集計値一致", "Totals match", "汇总值相同", "집계값 일치"),
+                tr!("差あり", "Difference", "有差异", "차이 있음"),
+            ]
+            .map(String::from),
+        );
         let cols = (0..result.len())
             .map(|i| format!("c{i} VARCHAR"))
             .collect::<Vec<_>>()
@@ -192,7 +271,12 @@ impl Worker {
         );
         self.db
             .execute(&sql, params_from_iter(params.iter()))
-            .context("集計比較に失敗しました。合計と差の桁数や作業領域を確認してください")?;
+            .context(tr!(
+                "集計比較に失敗しました。合計と差の桁数や作業領域を確認してください",
+                "Comparison failed. Check the precision of sums and differences and available disk space.",
+                "汇总比较失败。请检查合计和差值的位数以及可用磁盘空间。",
+                "집계 비교에 실패했습니다. 합계와 차이의 자릿수, 디스크 여유 공간을 확인하세요."
+            ))?;
         self.check()?;
         out.total = self
             .db
@@ -234,6 +318,35 @@ mod tests {
             data.push(fields.join(","));
         }
         Ok(data)
+    }
+
+    #[test]
+    fn localized_totals_and_comparison_preserve_source_text() -> Result<()> {
+        use crate::i18n::{Language::*, set_language};
+
+        let w = Store::new()?.worker()?;
+        for (language, sum, status, difference) in [
+            (Ja, "合計", "状態", "差あり"),
+            (En, "Sum", "Status", "Difference"),
+            (Zh, "合计", "状态", "有差异"),
+            (Ko, "합계", "상태", "차이 있음"),
+        ] {
+            set_language(language);
+            // The header and key deliberately match Japanese UI strings.
+            let left = input(&w, "状態,数量\n合計,3\nother,2\n")?;
+            let right = input(&w, "状態,数量\n合計,4\nother,2\n")?;
+            let mut view = left.initial_view();
+            assert_eq!(w.page(&left, &view)?.summary[1], format!("{sum} 5"));
+            view.cols[0].filters.push((Op::Equal, "合計".into()));
+            assert_eq!(w.page(&left, &view)?.summary[1], format!("{sum} 3"));
+            let result = w.compare(&left, &view, &right, &view, &[pair(0, 0)], &[pair(1, 1)])?;
+            assert_eq!(&result.names[..2], ["状態", status]);
+            assert_eq!(
+                results(&w, &result)?,
+                [format!("合計,{difference},1,1,3,4,1")]
+            );
+        }
+        Ok(())
     }
 
     #[test]

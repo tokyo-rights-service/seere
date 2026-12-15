@@ -1,14 +1,18 @@
 # seere
 
-A local, read-only desktop viewer for CSV, TSV, delimited TXT and XLSX files. Open several tables, inspect individual rows, count distinct values, and compare grouped totals across different layouts. The current development build has a Japanese interface.
+A local, read-only desktop viewer for CSV, TSV, delimited TXT and XLSX files. Open several tables, inspect individual rows, count distinct values, and compare grouped totals across different layouts.
 
-[Product site](https://seere.rights.tokyo/) · [Releases](https://github.com/tokyo-rights-service/seere/releases) · [Wiki](https://github.com/tokyo-rights-service/seere/wiki)
+seere supports **English, Japanese, Simplified Chinese and Korean**. It follows your computer’s language at startup and uses English for other languages. Choose **Language → English** in the top toolbar to follow the instructions below. seere remembers your choice. Select **System default** to follow your computer’s language again. If you have tabs open, the change takes effect when you close all tabs or restart the app.
 
-![seere showing two sample tables with automatic totals](site/totals.png)
+[Product site](https://seere.rights.tokyo/en) · [Releases](https://github.com/tokyo-rights-service/seere/releases) · [Wiki](https://github.com/tokyo-rights-service/seere/wiki)
+
+![seere in English showing automatic totals for the sample right.csv](site/totals-en.png)
 
 ## Installation
 
-**[Windows preview 0.1.5-preview.2](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.2)** includes x64 and ARM64 installers. Both are unsigned. Windows may warn about an unknown publisher or block installation. Keep Windows protections enabled and test with copies of trusted, non-sensitive data. This preview requires manual updates. Signed installers and the Mac download are still in preparation.
+**[Windows preview 0.1.5-preview.3](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.3)** includes x64 and ARM64 installers and SHA-256 checksums. The app displays version 0.1.5.
+
+Both installers are unsigned. Windows may warn about an unknown publisher or block installation. Keep Windows protections enabled and test with copies of trusted, non-sensitive data. This preview requires manual updates. Signed installers and the Mac download are still in preparation.
 
 | Platform | Package |
 | --- | --- |
@@ -18,21 +22,21 @@ A local, read-only desktop viewer for CSV, TSV, delimited TXT and XLSX files. Op
 
 Install the Windows package for your processor and launch seere from the Start menu. On macOS, open the DMG and drag seere to Applications. Intel Macs are outside the supported target list.
 
-After the signed release, open **seere について** (About seere) → **更新を確認** (Check for updates) to check manually. Automatic checks are opt-in. Table data stays local. Update-enabled packages ask before downloading and restarting. See the [update guide](wiki/Installation.md#updates) and [release procedure](packaging/updates.md).
+After the signed release, open **About seere** → **Check for updates** to check manually. Automatic checks are opt-in. Table data stays local. Update-enabled packages ask before downloading and restarting. See the [update guide](wiki/Installation.md#updates) and [release procedure](packaging/updates.md).
 
 ## Work with several tables in one file
 
-Open [multiple-tables.tsv](examples/multiple-tables.tsv) to try the table picker. Select **表1** or **表2** to work with a single table, **付帯情報** to inspect surrounding records, or **全体** to check the source order. For XLSX, choose the worksheet first. Check the proposed ranges before using totals. **表の範囲を編集** creates a separate view with your choice of rows, columns and headers. See [Opening files](wiki/Opening-files.md) for details.
+Open [multiple-tables.tsv](examples/multiple-tables.tsv) to try the table picker. Select **Table 1** or **Table 2** to work with a single table, **Metadata** to inspect surrounding records, or **Full view** to check the source order. For XLSX, choose the worksheet first. Check the proposed ranges before using totals. **Edit table range** creates a separate view with your choice of rows, columns and headers. See [Opening files](wiki/Opening-files.md) for details.
 
 Column headings show the original position even in a custom range. Excel displays both the column number and letters, such as `C27 (AA)`. Delimited files display the number alone.
 
 ## Try the example tables
 
-1. Drag [left.csv and right.csv](examples/README.md) onto the window or use **ファイルを開く**. Use **読込設定** to choose a sheet, encoding, delimiter or header row. Open tab-delimited `.txt` files directly without renaming them. The viewer detects tabs, commas, semicolons and pipes. Use **読込設定** to override the delimiter or resolve an ambiguous encoding.
-2. Select a column. After import, columns containing only decimal numbers and optional empty cells default to numeric. Padded values such as `00123`, mixed text, empty columns and values beyond the supported decimal precision keep the column in text mode. Toggle **数字とする** to override the type. Original values stay available. Numeric columns start with **合計** enabled. The footer shows totals for all matching rows. Clear **合計** to hide a column’s total. Choose **ユニーク件数** for the distinct count or **値の一覧** for distinct values and frequencies.
-3. Apply a filter with **適用** or Enter. During Japanese input, Enter commits the conversion first. Use **ORで追加** to add another condition on the same column. A row must match at least one condition in each filtered column. **置き換え** or Enter replaces the selected column’s conditions. Totals cover all matching records across pages. Hold Shift while choosing another sort column to add it to the sort order.
-4. Use **集計して比較** to match the left and right keys and metrics. Each table is grouped before comparison. Differences are right minus left. Select a result row and choose a side to inspect the source records.
-5. Use **出力** to save all matching rows as UTF-8 CSV or TSV. Copy a selection with Ctrl+C or Command+C.
+1. Drag [left.csv and right.csv](examples/README.md) onto the window or use **Open files**. Use **Import settings** to choose a sheet, encoding, delimiter or header row. Open tab-delimited `.txt` files directly without renaming them. The viewer detects tabs, commas, semicolons and pipes. Use **Import settings** to override the delimiter or resolve an ambiguous encoding.
+2. Select a column. After import, columns containing only decimal numbers and optional empty cells default to numeric. Padded values such as `00123`, mixed text, empty columns and values beyond the supported decimal precision keep the column in text mode. Toggle **Treat as number** to override the type. Original values stay available. Numeric columns start with **Sum** enabled. The footer shows totals for all matching rows. Clear **Sum** to hide a column’s total. Choose **Distinct count** to count different nonblank values or **List values** to see each value and its frequency.
+3. Enter a filter condition and click **Apply** or press Enter. During Japanese input, Enter commits the conversion first. Use **Add with OR** to add another condition on the same column. A row must match at least one condition in each filtered column. **Replace** or Enter replaces the selected column’s conditions. Totals cover all matching records across pages. Hold Shift while choosing another sort column to add it to the sort order.
+4. Use **Compare totals** to match the left and right keys and metrics. Each table is grouped before comparison. Differences are right minus left. Select a result row and choose a side to inspect the source records.
+5. Use **Export** to save all matching rows as UTF-8 CSV or TSV. Copy a selection with Ctrl+C or Command+C.
 
 ## Build from source
 

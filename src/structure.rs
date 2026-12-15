@@ -10,6 +10,27 @@ pub enum Kind {
     All,
 }
 
+impl Kind {
+    pub fn label(self, number: usize) -> String {
+        match self {
+            Self::Data => trf!("表{number}", "Table {number}", "表{number}", "표 {number}"),
+            Self::Metadata => trf!(
+                "付帯情報{number}",
+                "Metadata {number}",
+                "附加信息{number}",
+                "부가 정보 {number}"
+            ),
+            Self::Suspect => trf!(
+                "要確認{number}",
+                "Review {number}",
+                "待确认{number}",
+                "확인 필요 {number}"
+            ),
+            Self::All => tr!("全体", "Full view", "全部", "전체").into(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Part {
     pub label: String,
@@ -291,18 +312,24 @@ impl Detector {
                 tail.last = tail.last.max(last);
                 tail.headers = 0;
                 tail.kind = Kind::Suspect;
-                tail.label = "要確認（残りの行）".into();
+                tail.label = tr!(
+                    "要確認（残りの行）",
+                    "Review (remaining rows)",
+                    "待确认（剩余行）",
+                    "확인 필요 (나머지 행)"
+                )
+                .into();
                 return;
             }
-            let (idx, name) = match kind {
-                Kind::Data => (0, "表"),
-                Kind::Metadata => (1, "付帯情報"),
-                Kind::Suspect => (2, "要確認"),
+            let idx = match kind {
+                Kind::Data => 0,
+                Kind::Metadata => 1,
+                Kind::Suspect => 2,
                 Kind::All => unreachable!(),
             };
             labels[idx] += 1;
             parts.push(Part {
-                label: format!("{name}{}", labels[idx]),
+                label: kind.label(labels[idx]),
                 start,
                 end,
                 first,

@@ -1,4 +1,6 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+#[macro_use]
+mod i18n;
 mod delimited;
 mod engine;
 mod excel;
@@ -45,6 +47,7 @@ mod updates;
 mod welcome;
 
 fn main() -> eframe::Result<()> {
+    let languages = i18n::Languages::load(updates::data_dir());
     updates::init();
     let files = std::env::args_os()
         .skip(1)
@@ -66,7 +69,12 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(move |cc| {
             let queue = jobs::Queue::start()?;
-            Ok(Box::new(app::App::new(&cc.egui_ctx, queue, files)))
+            Ok(Box::new(app::App::new(
+                &cc.egui_ctx,
+                queue,
+                files,
+                languages,
+            )))
         }),
     )
 }

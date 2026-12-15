@@ -1,15 +1,19 @@
 # seere user guide
 
-Use seere to inspect local CSV, TSV, delimited TXT and XLSX files, total a filtered column or compare two tables. The viewer opens source files read-only. The interface is in Japanese. This guide pairs English instructions with the labels you see in the app.
+Use seere to inspect local CSV, TSV, delimited TXT and XLSX files, total a filtered column or compare two tables. The viewer opens source files read-only.
 
-**[Windows preview](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.2)** — Unsigned x64 and ARM64 installers are available for testing. Windows may block installation. See [Installation](Installation.md) for package selection and a way to try the source build.
+This guide uses the **English** interface in [Windows preview 0.1.5-preview.3](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.3). The sample files keep their original Japanese column names. See [Installation](Installation.md) to choose the x64 or ARM64 installer. Both installers are unsigned and require manual updates.
+
+## Choose your language
+
+seere follows your computer’s language by default. Open **Language** in the top toolbar and choose English, Japanese, Simplified Chinese or Korean. seere saves your preference. If you have tabs open, close them all or restart seere to apply the change. Select **System default** to follow your computer’s language again.
 
 ## Try a filtered total
 
-1. Save [left.csv](https://github.com/tokyo-rights-service/seere/blob/main/examples/left.csv) using GitHub's **Download raw file** button. Drag the file into seere or use **ファイルを開く** (Open files). Choose UTF-8 if prompted.
-2. Wait for all three rows to load. Under **数量** (units), the footer should show **合計 9**. The **グループ** (group) column should still show `01`.
-3. Select the **種別** (type) column. Choose **一致** (equals), enter `x` and press **適用** (Apply). The two matching rows have quantities 2 and 3. The footer now shows **合計 5**.
-4. Select **列条件を解除** (Clear column filters) before [comparing both example files](Comparing-tables.md).
+1. Save [left.csv](https://github.com/tokyo-rights-service/seere/blob/main/examples/left.csv) using GitHub's **Download raw file** button. Drag the file into seere or use **Open files**. Choose UTF-8 if prompted.
+2. Wait for all three rows to load. Under `数量` (units), the footer should show **Sum 9**. The `グループ` (group) column should still show `01`.
+3. Select the `種別` (type) column. Choose **Equals**, enter `x` and press **Apply**. The two matching rows have quantities 2 and 3. The footer now shows **Sum 5**.
+4. Select **Clear column filters** before [comparing both example files](Comparing-tables.md).
 
 ## Find a task
 

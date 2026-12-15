@@ -53,7 +53,7 @@ nav a[aria-current] { box-shadow: 0 2px var(--plum); }
   background-position: 20.5% 90.8%;
 }
 
-.hero, .guide, #download {
+.hero, .guide, #windows-preview, #download {
   display: grid;
   align-items: center;
   gap: 6%;
@@ -82,6 +82,7 @@ h1 span { color: var(--violet); }
 .intro { max-width: 31em; font-size: 1.1rem; }
 .intro strong { display: block; text-wrap: balance; margin-bottom: .4em; }
 .intro strong span { display: inline-block; }
+.languages { margin-top: .8em; color: var(--plum); font-weight: 650; text-wrap: balance; }
 .actions { justify-content: start; gap: min(2vw, 1.85rem); margin-top: 2rem; flex-wrap: wrap; }
 .actions > div { display: flex; gap: inherit; flex-wrap: wrap; justify-content: inherit; }
 .button {
@@ -123,7 +124,7 @@ a span[aria-hidden] { font: 1.35em/1 system-ui, sans-serif; }
 .flight i:nth-of-type(4) { width: 6%; top: 89%; left: 33%; }
 
 #guide { background: #f3e9f4; }
-.guide, #download { padding: clamp(4rem, 8vw, 7rem) 0; }
+.guide, #windows-preview, #download { padding: clamp(4rem, 8vw, 7rem) 0; }
 .guide { grid-template-columns: 1fr 1fr; align-items: start; }
 .guide > div { position: sticky; top: 2rem; }
 h2 { font-size: clamp(1.85rem, 3.3vw, 2.6rem); margin-bottom: .45em; }
@@ -151,9 +152,12 @@ li::before {
 
 h3 { margin-bottom: .35em; font-size: 1.22rem; }
 li strong { padding-inline: .15em; white-space: nowrap; }
-#download { grid-template-columns: 1fr 1fr; gap: 1.6rem 6%; }
+#windows-preview { grid-template-columns: 1fr auto; border-bottom: 1px solid var(--rule); }
+#windows-preview .button { max-width: 100%; }
+/* The app links to #download. Keep the Windows preview link in view too. */
+#download { grid-template-columns: 1fr 1fr; gap: 1.6rem 6%; scroll-margin-top: min(27rem, 60vh); }
 #download h3 { margin-top: 1.4rem; }
-#download p + p { margin-top: .7em; }
+#windows-preview p + p, #download p + p { margin-top: .7em; }
 #download [role="status"] { color: var(--plum); font-weight: 650; }
 #download button {
   cursor: pointer;
@@ -193,7 +197,7 @@ footer .wordmark { width: 5.5rem; }
 
 @media (max-width: 58rem) {
   .wrap { width: min(90%, 37rem); }
-  .hero, .guide, #download { grid-template-columns: 1fr; gap: 2rem; }
+  .hero, .guide, #windows-preview, #download { grid-template-columns: 1fr; gap: 2rem; }
   .hero { padding: 2.75rem 0; text-align: center; }
   .formats, .actions { justify-content: center; }
   .actions { gap: 1.25rem; }

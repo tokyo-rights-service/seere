@@ -7,11 +7,29 @@ import { chromium } from "playwright";
 
 const origin = "https://seere.rights.tokyo";
 const live = process.argv.includes("--live");
+const previewVersion = "0.1.5-preview.3";
+const previewUrl = "https://github.com/tokyo-rights-service/seere/releases/tag/v" + previewVersion;
 const locales = {
-  ja: ["誰でも無料", "オープンソース"],
-  en: ["free for everyone", "open-source"],
-  ko: ["누구나 무료", "오픈 소스"],
-  "zh-CN": ["任何人都可以免费", "开源"],
+  ja: {
+    intro: ["誰でも無料", "オープンソース"],
+    languages: ["日本語", "英語", "中国語（簡体字）", "韓国語"],
+    labels: ["適用", "集計して比較"],
+  },
+  en: {
+    intro: ["free for everyone", "open-source"],
+    languages: ["Japanese", "English", "Simplified Chinese", "Korean"],
+    labels: ["Apply", "Compare totals"],
+  },
+  ko: {
+    intro: ["누구나 무료", "오픈 소스"],
+    languages: ["일본어", "영어", "중국어 간체", "한국어"],
+    labels: ["적용", "집계 비교"],
+  },
+  "zh-CN": {
+    intro: ["任何人都可以免费", "开源"],
+    languages: ["日语", "英语", "简体中文", "韩语"],
+    labels: ["应用", "汇总比较"],
+  },
 };
 const guide = lang => lang === "ja" ? "guide" : "guide-" + lang;
 const browser = await chromium.launch();
@@ -29,16 +47,46 @@ try {
         page.url() + " overflows at " + width);
     }
   }
-  for (const [lang, phrases] of Object.entries(locales)) {
+  async function checkCopy(selector, phrases) {
+    const element = page.locator(selector);
+    assert.ok(await element.isVisible(), selector);
+    const text = await element.innerText();
+    for (const phrase of phrases) assert.ok(text.includes(phrase), text);
+  }
+  for (const [lang, { intro, languages, labels }] of Object.entries(locales)) {
     const home = (lang === "ja" ? "index" : lang) + ".html";
     const path = lang === "ja" ? "" : lang;
     await page.goto(live ? origin + "/" + path : pathToFileURL("site/" + home).href);
     await checkWidths();
-    const intro = await page.locator(".intro strong").textContent();
-    for (const phrase of phrases) assert.ok(intro.includes(phrase), intro);
+    await checkCopy(".intro strong", intro);
+    await checkCopy(".hero .languages", languages);
+    await checkCopy("#guide", ["Language", ...labels]);
+    await page.locator('.hero a[href="#windows-preview"]').click();
+    await checkCopy("#windows-preview", ["Windows", previewVersion, "x64", "ARM64"]);
+    const releaseLink = page.locator("#windows-preview a");
+    assert.ok(await releaseLink.isVisible());
+    assert.equal(await releaseLink.getAttribute("href"), previewUrl);
+    assert.ok(await releaseLink.evaluate(link => !link.closest("#download")));
+    for (const [width, height] of [[320, 568], [768, 600], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => document.querySelector("#download").scrollIntoView());
+      assert.ok(await releaseLink.evaluate(link => {
+        const rect = link.getBoundingClientRect();
+        return rect.top >= 0 && rect.bottom <= innerHeight;
+      }), lang + " preview link off screen at #download, width " + width);
+    }
+    const preview = page.locator("#guide .preview img");
+    const image = lang === "ja" ? "totals.png" : "totals-" + lang + ".png";
+    assert.equal(await preview.getAttribute("src"), image);
+    await preview.scrollIntoViewIfNeeded();
+    await preview.evaluate(el => el.decode());
+    assert.ok(await preview.evaluate(el => el.src === el.closest("a").href &&
+      el.naturalWidth === 1220 && el.naturalHeight === 780));
     assert.ok(await page.locator('.hero a[href="https://github.com/tokyo-rights-service/seere"]').isVisible());
     await page.locator('.hero a[href="' + guide(lang) + '.html"]').click();
     assert.equal(await page.locator("html").getAttribute("lang"), lang);
+    await checkCopy(".start", ["Language", ...languages]);
+    await checkCopy("article", labels);
     assert.equal(await page.locator('link[rel=canonical]').getAttribute("href"), origin + "/" + guide(lang));
     assert.equal(await page.locator("nav [aria-current]").getAttribute("lang"), lang);
     for (const other of Object.keys(locales)) {
@@ -68,7 +116,9 @@ try {
       const data = await readFile(await download.path());
       assert.ok(data.equals(await readFile("examples/" + file)), file);
     }
-    await page.locator('footer a[href="' + home + '#download"]').click();
+    await page.locator('footer a[href="' + home + '#windows-preview"]').click();
+    await releaseLink.waitFor();
+    assert.equal(new URL(page.url()).hash, "#windows-preview");
     await page.locator("#download").waitFor();
     assert.equal(await page.locator("html").getAttribute("lang"), lang);
     console.log(lang, "LP, guide, navigation, screenshots, sample files and widths passed");

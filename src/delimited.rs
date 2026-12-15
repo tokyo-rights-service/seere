@@ -15,12 +15,22 @@ fn charset(sample: &[u8], requested: &str) -> Result<(&'static Encoding, usize)>
         "cp932" | "shift_jis" | "shift-jis" | "sjis" | "windows-31j" => Some(SHIFT_JIS),
         "utf-16le" | "utf16le" => Some(UTF_16LE),
         "utf-16be" | "utf16be" => Some(UTF_16BE),
-        _ => bail!("対応していない文字コードです。"),
+        _ => bail!(tr!(
+            "対応していない文字コードです。",
+            "Unsupported encoding.",
+            "不支持此字符编码。",
+            "지원하지 않는 인코딩입니다."
+        )),
     };
     if let Some((encoding, skip)) = Encoding::for_bom(sample) {
         ensure!(
             explicit.is_none_or(|e| e == encoding),
-            "指定した文字コードとBOMが一致しません。"
+            tr!(
+                "指定した文字コードとBOMが一致しません。",
+                "The selected encoding does not match the byte order mark (BOM).",
+                "所选编码与字节顺序标记 (BOM) 不符。",
+                "선택한 인코딩과 바이트 순서 표시(BOM)가 일치하지 않습니다."
+            )
         );
         return Ok((encoding, skip));
     }
@@ -53,7 +63,12 @@ fn charset(sample: &[u8], requested: &str) -> Result<(&'static Encoding, usize)>
             .decode_without_bom_handling_and_without_replacement(sample)
             .is_some()
     {
-        bail!("UTF-8 と CP932 の両方で読み取れます。読込設定で文字コードを指定してください。");
+        bail!(tr!(
+            "UTF-8 と CP932 の両方で読み取れます。読込設定で文字コードを指定してください。",
+            "Both UTF-8 and CP932 are possible. Choose an encoding in Import settings.",
+            "文件可按 UTF-8 或 CP932 读取。请在“导入设置”中指定编码。",
+            "UTF-8과 CP932 모두로 읽을 수 있습니다. 가져오기 설정에서 인코딩을 선택하세요."
+        ));
     }
     Ok((enc, 0))
 }
@@ -150,9 +165,14 @@ impl Records<'_> {
     fn field(&mut self) -> Result<()> {
         ensure!(
             self.fields.len() < MAX_COLUMNS,
-            "{}行目の列数が上限（{}列）を超えました。",
-            self.start,
-            MAX_COLUMNS
+            trf!(
+                "{}行目の列数が上限（{}列）を超えました。",
+                "Line {} exceeds the limit of {} columns.",
+                "第 {} 行的列数超过了 {} 列的上限。",
+                "{}행의 열 수가 최대 허용치인 {}개를 초과했습니다.",
+                self.start,
+                MAX_COLUMNS
+            )
         );
         self.fields.push(Some(std::mem::take(&mut self.value)));
         self.state = State::Bare;
@@ -162,8 +182,13 @@ impl Records<'_> {
     fn finish_record(&mut self) -> Result<()> {
         ensure!(
             self.state != State::Quoted,
-            "{}行目から始まる引用符が閉じていません。",
-            self.start
+            trf!(
+                "{}行目から始まる引用符が閉じていません。",
+                "Unclosed quotation mark starting on line {}.",
+                "第 {} 行起的引号未闭合。",
+                "{}행에서 시작한 따옴표가 닫히지 않았습니다.",
+                self.start
+            )
         );
         if self.bytes == 0 {
             return Ok(());
@@ -186,10 +211,15 @@ impl Records<'_> {
             } else {
                 ensure!(
                     values.len() == width,
-                    "{}行目の列数が一致しません（想定 {} 列、実際 {} 列）。",
-                    self.start,
-                    width,
-                    values.len()
+                    trf!(
+                        "{}行目の列数が一致しません（想定 {} 列、実際 {} 列）。",
+                        "Column count mismatch on line {} (expected {}, found {}).",
+                        "第 {} 行的列数不符，应为 {} 列，实际为 {} 列。",
+                        "{}행의 열 수가 일치하지 않습니다(예상 {}개, 실제 {}개).",
+                        self.start,
+                        width,
+                        values.len()
+                    )
                 );
             }
         } else {
@@ -199,7 +229,9 @@ impl Records<'_> {
                 let names = values.into_iter().map(Option::unwrap_or_default).collect();
                 return (self.emit)(Input::Header { names, format });
             }
-            let names = (1..=values.len()).map(|i| format!("列{i}")).collect();
+            let names = (1..=values.len())
+                .map(|i| trf!("列{i}", "Column {i}", "列{i}", "열 {i}"))
+                .collect();
             (self.emit)(Input::Header { names, format })?;
         }
         (self.emit)(Input::Row {
@@ -225,8 +257,13 @@ impl Records<'_> {
             self.bytes += ch.len_utf8();
             ensure!(
                 self.bytes <= MAX_RECORD,
-                "{}行目のレコードが上限（64 MiB）を超えました。",
-                self.start
+                trf!(
+                    "{}行目のレコードが上限（64 MiB）を超えました。",
+                    "The record on line {} exceeds 64 MiB.",
+                    "第 {} 行的记录超过了 64 MiB 的上限。",
+                    "{}행의 레코드가 64 MiB를 초과했습니다.",
+                    self.start
+                )
             );
             match self.state {
                 State::Quoted if ch == '"' => self.state = State::AfterQuote,
@@ -237,13 +274,24 @@ impl Records<'_> {
                     self.state = State::Quoted;
                 }
                 State::AfterQuote => {
-                    bail!("{}行目の閉じ引用符の後に余分な文字があります。", self.line)
+                    bail!(trf!(
+                        "{}行目の閉じ引用符の後に余分な文字があります。",
+                        "Extra characters after the closing quotation mark on line {}.",
+                        "第 {} 行的结束引号后有多余字符。",
+                        "{}행의 닫는 따옴표 뒤에 불필요한 문자가 있습니다.",
+                        self.line
+                    ))
                 }
                 State::Bare if ch == '"' => {
                     ensure!(
                         self.value.is_empty(),
-                        "{}行目の引用符の位置が不正です。",
-                        self.line
+                        trf!(
+                            "{}行目の引用符の位置が不正です。",
+                            "Misplaced quotation mark on line {}.",
+                            "第 {} 行的引号位置有误。",
+                            "{}행의 따옴표 위치가 잘못되었습니다.",
+                            self.line
+                        )
                     );
                     self.state = State::Quoted;
                 }
@@ -278,16 +326,37 @@ fn read_impl(
     raw: bool,
 ) -> Result<()> {
     let header = if raw { None } else { options.header };
-    ensure!(header != Some(0), "見出し行は1以上で指定してください。");
+    ensure!(
+        header != Some(0),
+        tr!(
+            "見出し行は1以上で指定してください。",
+            "The header row number must be at least 1.",
+            "表头行号必须大于或等于 1。",
+            "머리글 행 번호는 1 이상이어야 합니다."
+        )
+    );
     ensure!(
         !matches!(options.delimiter, Some('"' | '\r' | '\n')),
-        "区切り文字に引用符や改行は使えません。"
+        tr!(
+            "区切り文字に引用符や改行は使えません。",
+            "A quotation mark or line break cannot be used as a delimiter.",
+            "不能使用引号或换行符作为分隔符。",
+            "따옴표나 줄 바꿈은 구분 기호로 사용할 수 없습니다."
+        )
     );
-    let mut file = File::open(path).context("ファイルを開けません。")?;
+    let mut file = File::open(path).context(tr!(
+        "ファイルを開けません。",
+        "Could not open the file.",
+        "无法打开文件。",
+        "파일을 열 수 없습니다."
+    ))?;
     let mut bytes = vec![0; CHUNK];
-    let mut n = file
-        .read(&mut bytes)
-        .context("先頭の読み込みに失敗しました。")?;
+    let mut n = file.read(&mut bytes).context(tr!(
+        "先頭の読み込みに失敗しました。",
+        "Could not read the start of the file.",
+        "无法读取文件开头。",
+        "파일의 시작 부분을 읽을 수 없습니다."
+    ))?;
     let (encoding, mut pos) = charset(&bytes[..n], &options.encoding)?;
     let mut decoder = encoding.new_decoder_without_bom_handling();
     let mut text = String::with_capacity(CHUNK * 3 + 16);
@@ -326,7 +395,7 @@ fn read_impl(
                 .delimiter
                 .unwrap_or_else(|| infer_delimiter(&text, fallback, header));
             let sep = match parser.delimiter {
-                '\t' => "タブ".to_string(),
+                '\t' => tr!("タブ", "Tab", "制表符", "탭").to_string(),
                 c => c.to_string(),
             };
             let name = if encoding == SHIFT_JIS {
@@ -334,33 +403,60 @@ fn read_impl(
             } else {
                 encoding.name()
             };
-            parser.format = format!("{name} · 区切り {sep}");
+            parser.format = trf!(
+                "{name} · 区切り {sep}",
+                "{name} · Delimiter {sep}",
+                "{name} · 分隔符 {sep}",
+                "{name} · 구분 기호 {sep}"
+            );
         }
         parser.feed(&text)?;
         match result {
             DecoderResult::Malformed(length, after) => {
                 let byte =
                     (offset + pos as u64).saturating_sub(u64::from(length) + u64::from(after)) + 1;
-                bail!(
+                bail!(trf!(
                     "{}行目（{}バイト目）に不正なデータがあります。文字コードを確認してください。",
+                    "Invalid data on line {} (byte {}). Check the encoding.",
+                    "第 {} 行（第 {} 字节）的数据无效。请检查编码。",
+                    "{}행({}번째 바이트)에 잘못된 데이터가 있습니다. 인코딩을 확인하세요.",
                     parser.line,
                     byte
-                );
+                ));
             }
             DecoderResult::OutputFull => continue,
             DecoderResult::InputEmpty if n == 0 => break,
             DecoderResult::InputEmpty => {
                 offset += n as u64;
                 pos = 0;
-                n = file
-                    .read(&mut bytes)
-                    .context("ファイルの読み込みに失敗しました。")?;
+                n = file.read(&mut bytes).context(tr!(
+                    "ファイルの読み込みに失敗しました。",
+                    "Could not read the file.",
+                    "无法读取文件。",
+                    "파일을 읽을 수 없습니다."
+                ))?;
             }
         }
     }
     parser.finish_record()?;
-    ensure!(parser.record > 0, "ファイルにデータがありません。");
-    ensure!(parser.width.is_some(), "指定した見出し行が見つかりません。");
+    ensure!(
+        parser.record > 0,
+        tr!(
+            "ファイルにデータがありません。",
+            "The file contains no data.",
+            "文件中没有数据。",
+            "파일에 데이터가 없습니다."
+        )
+    );
+    ensure!(
+        parser.width.is_some(),
+        tr!(
+            "指定した見出し行が見つかりません。",
+            "Could not find the specified header row.",
+            "找不到指定的表头行。",
+            "지정한 머리글 행을 찾을 수 없습니다."
+        )
+    );
     Ok(())
 }
 

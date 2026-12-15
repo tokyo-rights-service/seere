@@ -58,7 +58,12 @@ pub fn init() {
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                 rfd::MessageDialog::new()
                     .set_title("seere")
-                    .set_description("更新中です。完了後にもう一度起動してください。")
+                    .set_description(tr!(
+                        "更新中です。完了後にもう一度起動してください。",
+                        "An update is in progress. Open seere again when it finishes.",
+                        "正在更新。完成后请重新启动 seere。",
+                        "업데이트 중입니다. 완료 후 seere를 다시 시작하세요."
+                    ))
                     .show();
                 std::process::exit(0);
             }

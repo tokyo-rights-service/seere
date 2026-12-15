@@ -82,8 +82,8 @@ fn section_mark(
     jump: Option<u64>,
 ) {
     let (tag, color) = match part.kind {
-        Kind::Data => ("表", PURPLE),
-        Kind::Metadata => ("付", Color32::from_rgb(31, 110, 104)),
+        Kind::Data => (tr!("表", "T", "表", "표"), PURPLE),
+        Kind::Metadata => (tr!("付", "M", "附", "부"), Color32::from_rgb(31, 110, 104)),
         Kind::Suspect => ("!", Color32::from_rgb(162, 79, 10)),
         Kind::All => return,
     };
@@ -116,19 +116,47 @@ fn section_mark(
     )
     .on_hover_ui(|ui| {
         let boundary = match (first, last) {
-            (true, true) => "（1行のみ）",
-            (true, false) => "（先頭）",
-            (false, true) => "（末尾）",
+            (true, true) => tr!(
+                "（1行のみ）",
+                " (one row)",
+                "（仅一行）",
+                " (한 행)"
+            ),
+            (true, false) => tr!(
+                "（先頭）",
+                " (start)",
+                "（开头）",
+                " (시작)"
+            ),
+            (false, true) => tr!(
+                "（末尾）",
+                " (end)",
+                "（末尾）",
+                " (끝)"
+            ),
             _ => "",
         };
         ui.strong(format!("{}{boundary}", part.label));
-        ui.label(format!(
+        ui.label(trf!(
             "元行 {}–{}　列 {}–{}",
+            "Source rows {}–{} · Columns {}–{}",
+            "原始行 {}–{} · 列 {}–{}",
+            "원본 행 {}–{} · 열 {}–{}",
             part.start, part.end, part.first, part.last
         ));
         if let Some(prev) = jump {
-            ui.label(format!("直前の表示行からの変化　元行 {prev} → {line}"));
-            ui.weak("空行やセル内の改行のほか、絞り込みや並べ替えでも元行番号が飛びます。");
+            ui.label(trf!(
+                "直前の表示行からの変化　元行 {prev} → {line}",
+                "Change from the previous visible row · Source {prev} → {line}",
+                "相对上一显示行的变化 · 原始行 {prev} → {line}",
+                "이전 표시 행과의 차이 · 원본 행 {prev} → {line}"
+            ));
+            ui.weak(tr!(
+                "空行やセル内の改行のほか、絞り込みや並べ替えでも元行番号が飛びます。",
+                "Gaps in source row numbers can result from empty rows, line breaks in cells, filtering or sorting.",
+                "空行、单元格内换行、筛选或排序都可能导致原始行号不连续。",
+                "빈 행, 셀 안의 줄 바꿈, 필터링 또는 정렬로 인해 원본 행 번호가 연속되지 않을 수 있습니다."
+            ));
         }
     });
 }
@@ -402,14 +430,37 @@ impl Grid {
         );
         let gutter = |y, h| Rect::from_min_size(pos2(frame.left(), y), vec2(gutter_width, h));
         let gutter_header = gutter(head.top(), HEADER);
-        label(&p, gutter_header, "元行", true, MUTED);
+        label(
+            &p,
+            gutter_header,
+            tr!("元行", "Source row", "原始行", "원본 행"),
+            true,
+            MUTED,
+        );
         if !self.sections.is_empty() {
-            label(&p, gutter_header, "区間", false, MUTED);
+            label(
+                &p,
+                gutter_header,
+                tr!("区間", "Part", "区段", "구간"),
+                false,
+                MUTED,
+            );
             ui.interact(gutter_header, ui.id().with("sections"), Sense::hover())
-                .on_hover_text("表＝明細表　付＝付帯情報　!＝要確認\n上下の線は元の区間の先頭・末尾、点は直前の表示行から元行番号が連続していない箇所です。");
+                .on_hover_text(tr!(
+                    "表＝明細表　付＝付帯情報　!＝要確認\n上下の線は元の区間の先頭・末尾、点は直前の表示行から元行番号が連続していない箇所です。",
+                    "T = table · M = metadata · ! = review\nLines mark the first and last rows of a section. Dots indicate a gap in source row numbers.",
+                    "表＝明细表　附＝附加信息　!＝待确认\n上下横线标记原区段的首尾。点表示原始行号与上一显示行不连续。",
+                    "표 = 데이터 표 · 부 = 부가 정보 · ! = 확인 필요\n위아래 선은 원래 구간의 시작과 끝을 나타냅니다. 점은 원본 행 번호가 이전 표시 행과 이어지지 않음을 나타냅니다."
+                ));
         }
         if footer_height > 0.0 {
-            label(&p, gutter(foot.top(), footer_height), "集計", true, PURPLE);
+            label(
+                &p,
+                gutter(foot.top(), footer_height),
+                tr!("集計", "Summary", "汇总", "집계"),
+                true,
+                PURPLE,
+            );
         }
 
         let bounds = self
@@ -445,7 +496,12 @@ impl Grid {
             cells.text(
                 visible.center(),
                 Align2::CENTER_CENTER,
-                "表示する行がありません",
+                tr!(
+                    "表示する行がありません",
+                    "No rows to display",
+                    "没有可显示的行",
+                    "표시할 행이 없습니다"
+                ),
                 FontId::proportional(14.0),
                 MUTED,
             );
@@ -477,11 +533,11 @@ impl Grid {
             let number = numeric.get(c).copied().unwrap_or(false);
             let position = headings.position(c);
             let kind = if numeric.is_empty() {
-                "判定中"
+                tr!("判定中", "Checking", "检测中", "확인 중")
             } else if number {
-                "数字"
+                tr!("数字", "Number", "数字", "숫자")
             } else {
-                "文字"
+                tr!("文字", "Text", "文本", "텍스트")
             };
             // Keep the address visible even at minimum width. On narrow
             // columns the type can share the second line with the name.
@@ -651,9 +707,19 @@ impl Grid {
 
     fn dialogs(&mut self, ui: &Ui, id: egui::Id, rows: &[Row], headings: Headings<'_>) {
         if self.warn_copy {
-            egui::Window::new("コピーできません").id(id.with("limit")).collapsible(false)
+            egui::Window::new(tr!(
+                "コピーできません",
+                "Cannot copy",
+                "无法复制",
+                "복사할 수 없습니다"
+            )).id(id.with("limit")).collapsible(false)
                 .open(&mut self.warn_copy).show(ui.ctx(), |ui|{
-                    ui.label("16 MiB を超える選択範囲です。範囲を小さくするか、ファイル出力を使ってください。");
+                    ui.label(tr!(
+                        "16 MiB を超える選択範囲です。範囲を小さくするか、ファイル出力を使ってください。",
+                        "Selection exceeds 16 MiB. Select a smaller range or export to a file.",
+                        "所选范围超过 16 MiB。请缩小范围或导出到文件。",
+                        "선택 범위가 16 MiB를 초과합니다. 범위를 줄이거나 파일로 내보내세요."
+                    ));
                 });
         }
         if self.detail
@@ -664,58 +730,78 @@ impl Grid {
             let from = content.floor_char_boundary(self.detail_start.min(content.len()));
             let to = content.floor_char_boundary((from + 4096).min(content.len()));
             let mut open = true;
-            egui::Window::new("セルの詳細")
-                .id(id.with("details"))
-                .open(&mut open)
-                .default_width(450.0)
-                .collapsible(false)
-                .show(ui.ctx(), |ui| {
-                    ui.strong(format!(
-                        "元行 {}   ·   列 {}   ·   {}",
-                        rows[r].0,
-                        headings.position(c),
-                        preview(&headings.names[c], 320.0)
-                    ));
-                    ui.separator();
-                    if content.is_empty() {
-                        ui.weak(if text.is_some() {
-                            "空文字"
-                        } else {
-                            "未入力"
-                        });
+            egui::Window::new(tr!(
+                "セルの詳細",
+                "Cell details",
+                "单元格详情",
+                "셀 세부 정보"
+            ))
+            .id(id.with("details"))
+            .open(&mut open)
+            .default_width(450.0)
+            .collapsible(false)
+            .show(ui.ctx(), |ui| {
+                ui.strong(trf!(
+                    "元行 {}   ·   列 {}   ·   {}",
+                    "Source row {}   ·   Column {}   ·   {}",
+                    "原始行 {}   ·   列 {}   ·   {}",
+                    "원본 행 {}   ·   열 {}   ·   {}",
+                    rows[r].0,
+                    headings.position(c),
+                    preview(&headings.names[c], 320.0)
+                ));
+                ui.separator();
+                if content.is_empty() {
+                    ui.weak(if text.is_some() {
+                        tr!("空文字", "Empty string", "空字符串", "빈 문자열")
                     } else {
-                        egui::ScrollArea::both().max_height(280.).show(ui, |ui| {
-                            ui.add(
-                                egui::Label::new(&content[from..to])
-                                    .selectable(true)
-                                    .extend(),
-                            );
-                        });
-                    }
-                    ui.separator();
-                    ui.horizontal(|ui| {
-                        if content.len() > 4096 {
-                            if ui.add_enabled(from > 0, egui::Button::new("前")).clicked() {
-                                self.detail_start =
-                                    content.ceil_char_boundary(from.saturating_sub(4096));
-                            }
-                            ui.label(format!("{}–{} / {} B", from + 1, to, content.len()));
-                            if ui
-                                .add_enabled(to < content.len(), egui::Button::new("次"))
-                                .clicked()
-                            {
-                                self.detail_start = to;
-                            }
-                        }
-                        if ui.button("全体をコピー").clicked() {
-                            if content.len() <= COPY_LIMIT {
-                                ui.ctx().copy_text(content.to_owned());
-                            } else {
-                                self.warn_copy = true;
-                            }
-                        }
+                        tr!("未入力", "No value", "未输入", "미입력")
                     });
+                } else {
+                    egui::ScrollArea::both().max_height(280.).show(ui, |ui| {
+                        ui.add(
+                            egui::Label::new(&content[from..to])
+                                .selectable(true)
+                                .extend(),
+                        );
+                    });
+                }
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if content.len() > 4096 {
+                        if ui
+                            .add_enabled(
+                                from > 0,
+                                egui::Button::new(tr!("前", "Previous", "上一页", "이전")),
+                            )
+                            .clicked()
+                        {
+                            self.detail_start =
+                                content.ceil_char_boundary(from.saturating_sub(4096));
+                        }
+                        ui.label(format!("{}–{} / {} B", from + 1, to, content.len()));
+                        if ui
+                            .add_enabled(
+                                to < content.len(),
+                                egui::Button::new(tr!("次", "Next", "下一页", "다음")),
+                            )
+                            .clicked()
+                        {
+                            self.detail_start = to;
+                        }
+                    }
+                    if ui
+                        .button(tr!("全体をコピー", "Copy all", "复制全部", "전체 복사"))
+                        .clicked()
+                    {
+                        if content.len() <= COPY_LIMIT {
+                            ui.ctx().copy_text(content.to_owned());
+                        } else {
+                            self.warn_copy = true;
+                        }
+                    }
                 });
+            });
             self.detail = open && !ui.input(|i| i.key_pressed(Key::Escape));
             if !self.detail {
                 ui.memory_mut(|m| m.request_focus(id));
@@ -730,6 +816,15 @@ mod tests {
 
     #[test]
     fn narrow_headers_show_position_separately_from_name_and_type() {
+        use crate::i18n::{Language::*, set_language};
+
+        for (language, label) in [(Ja, "数字"), (En, "Number"), (Zh, "数字"), (Ko, "숫자")] {
+            set_language(language);
+            check_header_layout(label);
+        }
+    }
+
+    fn check_header_layout(type_label: &str) {
         let ctx = egui::Context::default();
         let mut grid = Grid {
             widths: vec![92.0],
@@ -762,7 +857,7 @@ mod tests {
             };
             let marker = rect(position);
             let name = rect("ID");
-            let kind = rect("数字");
+            let kind = rect(type_label);
             assert!(marker.bottom() <= name.top());
             assert!(!marker.intersects(kind));
             assert!(!name.intersects(kind));

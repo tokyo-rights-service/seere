@@ -31,8 +31,12 @@ pub fn read_raw(path: &Path, options: &ImportOptions, emit: &mut Sink<'_>) -> Re
 }
 
 pub fn read(path: &Path, options: &ImportOptions, emit: &mut Sink<'_>) -> Result<()> {
-    let mut archive = ZipArchive::new(File::open(path)?)
-        .context("XLSXを開けません。暗号化や破損を確認してください")?;
+    let mut archive = ZipArchive::new(File::open(path)?).context(tr!(
+        "XLSXを開けません。暗号化や破損を確認してください",
+        "Could not open the XLSX file. Check whether it is encrypted or damaged.",
+        "无法打开 XLSX 文件。请检查文件是否已加密或损坏。",
+        "XLSX 파일을 열 수 없습니다. 파일이 암호화되었거나 손상되었는지 확인하세요."
+    ))?;
     let mut parts = HashMap::new();
     let mut shared = None;
     {
@@ -46,9 +50,19 @@ pub fn read(path: &Path, options: &ImportOptions, emit: &mut Sink<'_>) -> Result
                     }
                     ensure!(
                         attr(&e, b"TargetMode")?.as_deref() != Some("External"),
-                        "外部データは読み込めません"
+                        tr!(
+                            "外部データは読み込めません",
+                            "Cannot load external data.",
+                            "无法读取外部数据。",
+                            "외부 데이터를 불러올 수 없습니다."
+                        )
                     );
-                    let target = attr(&e, b"Target")?.context("XLSXの参照先がありません")?;
+                    let target = attr(&e, b"Target")?.context(tr!(
+                        "XLSXの参照先がありません",
+                        "Missing relationship target in the XLSX file.",
+                        "XLSX 文件缺少引用目标。",
+                        "XLSX 파일에 참조 대상이 없습니다."
+                    ))?;
                     let part = if target.starts_with('/') {
                         target.trim_start_matches('/').to_owned()
                     } else {
@@ -57,8 +71,21 @@ pub fn read(path: &Path, options: &ImportOptions, emit: &mut Sink<'_>) -> Result
                     if ty.ends_with("/sharedStrings") {
                         shared = Some(part);
                     } else {
-                        let id = attr(&e, b"Id")?.context("シート参照IDがありません")?;
-                        ensure!(parts.insert(id, part).is_none(), "重複したシート参照IDです");
+                        let id = attr(&e, b"Id")?.context(tr!(
+                            "シート参照IDがありません",
+                            "Missing sheet reference ID.",
+                            "缺少工作表引用 ID。",
+                            "시트 참조 ID가 없습니다."
+                        ))?;
+                        ensure!(
+                            parts.insert(id, part).is_none(),
+                            tr!(
+                                "重複したシート参照IDです",
+                                "Duplicate sheet reference ID.",
+                                "工作表引用 ID 重复。",
+                                "시트 참조 ID가 중복되었습니다."
+                            )
+                        );
                     }
                 }
                 Event::Eof => break,
@@ -72,8 +99,18 @@ pub fn read(path: &Path, options: &ImportOptions, emit: &mut Sink<'_>) -> Result
         loop {
             match book.next()? {
                 Event::Start(e) if e.local_name().as_ref() == b"sheet" => {
-                    let name = attr(&e, b"name")?.context("シート名がありません")?;
-                    let id = attr(&e, b"id")?.context("シートIDがありません")?;
+                    let name = attr(&e, b"name")?.context(tr!(
+                        "シート名がありません",
+                        "Missing sheet name.",
+                        "缺少工作表名称。",
+                        "시트 이름이 없습니다."
+                    ))?;
+                    let id = attr(&e, b"id")?.context(tr!(
+                        "シートIDがありません",
+                        "Missing sheet ID.",
+                        "缺少工作表 ID。",
+                        "시트 ID가 없습니다."
+                    ))?;
                     if let Some(part) = parts.remove(&id) {
                         sheets.push((name, part));
                     }
@@ -83,14 +120,27 @@ pub fn read(path: &Path, options: &ImportOptions, emit: &mut Sink<'_>) -> Result
             }
         }
     }
-    ensure!(!sheets.is_empty(), "読み取れるワークシートがありません");
+    ensure!(
+        !sheets.is_empty(),
+        tr!(
+            "読み取れるワークシートがありません",
+            "No readable worksheets found.",
+            "找不到可读取的工作表。",
+            "읽을 수 있는 워크시트가 없습니다."
+        )
+    );
     emit(Input::Sheets(
         sheets.iter().map(|(name, _)| name.clone()).collect(),
     ))?;
     let (name, part) = sheets
         .iter()
         .find(|(n, _)| options.sheet.as_ref().is_none_or(|s| s == n))
-        .context("指定したシートがありません")?;
+        .context(tr!(
+            "指定したシートがありません",
+            "Could not find the selected sheet.",
+            "找不到指定的工作表。",
+            "지정한 시트를 찾을 수 없습니다."
+        ))?;
     let mut strings = Shared::load(&mut archive, shared.as_deref())?;
     let mut sheet = xml(&mut archive, part, 16 << 30)?;
     let mut table = Table::new(name, options.header, emit);
@@ -105,11 +155,24 @@ pub fn read(path: &Path, options: &ImportOptions, emit: &mut Sink<'_>) -> Result
                     .map(|a| a.parse::<u64>())
                     .transpose()?
                     .unwrap_or(line + 1);
-                ensure!(n > line && n <= MAX_ROWS, "XLSXの行番号が不正です（{n}行）");
+                ensure!(
+                    n > line && n <= MAX_ROWS,
+                    trf!(
+                        "XLSXの行番号が不正です（{n}行）",
+                        "Invalid XLSX row number ({n}).",
+                        "XLSX 行号无效（第 {n} 行）。",
+                        "XLSX 행 번호가 잘못되었습니다({n}행)."
+                    )
+                );
                 line = n;
-                let row = sheet
-                    .row(n, &mut strings)
-                    .map_err(|e| anyhow::anyhow!("XLSXの{n}行目: {e}"))?;
+                let row = sheet.row(n, &mut strings).map_err(|e| {
+                    anyhow::anyhow!(trf!(
+                        "XLSXの{n}行目: {e}",
+                        "XLSX row {n}: {e}",
+                        "XLSX 第 {n} 行：{e}",
+                        "XLSX {n}행: {e}"
+                    ))
+                })?;
                 table.accept(line, row)?;
             }
             Event::Eof => break,
@@ -132,10 +195,23 @@ fn attr(e: &BytesStart<'_>, key: &[u8]) -> Result<Option<String>> {
 }
 
 fn xml<'a>(zip: &'a mut Archive, path: &str, limit: u64) -> Result<Xml<impl BufRead + 'a>> {
-    let part = zip
-        .by_name(path)
-        .with_context(|| format!("XLSX内の {path} を開けません"))?;
-    ensure!(part.size() <= limit, "XLSX内部の展開サイズが上限を超えます");
+    let part = zip.by_name(path).with_context(|| {
+        trf!(
+            "XLSX内の {path} を開けません",
+            "Could not open {path} inside the XLSX file.",
+            "无法打开 XLSX 文件中的 {path}。",
+            "XLSX 파일에서 {path} 항목을 열 수 없습니다."
+        )
+    })?;
+    ensure!(
+        part.size() <= limit,
+        tr!(
+            "XLSX内部の展開サイズが上限を超えます",
+            "Decompressed XLSX content exceeds the size limit.",
+            "XLSX 文件解压后的大小超过上限。",
+            "XLSX 파일의 압축 해제 크기가 제한을 초과합니다."
+        )
+    );
     let mut reader = Reader::from_reader(BufReader::new(part.take(limit + 1)));
     reader.config_mut().expand_empty_elements = true;
     Ok(Xml {
@@ -158,16 +234,39 @@ impl<R: BufRead> Xml<R> {
         match &event {
             Event::Start(_) => {
                 self.depth += 1;
-                ensure!(self.depth <= 128, "XLSXのXML階層が深すぎます");
+                ensure!(
+                    self.depth <= 128,
+                    tr!(
+                        "XLSXのXML階層が深すぎます",
+                        "XML nesting is too deep in the XLSX file.",
+                        "XLSX 文件中的 XML 嵌套层数过多。",
+                        "XLSX 파일의 XML 중첩 수준이 너무 깊습니다."
+                    )
+                );
             }
             Event::End(_) => {
-                self.depth = self
-                    .depth
-                    .checked_sub(1)
-                    .context("XMLの終了位置が不正です")?
+                self.depth = self.depth.checked_sub(1).context(tr!(
+                    "XMLの終了位置が不正です",
+                    "Unexpected XML closing tag.",
+                    "XML 结束标记位置有误。",
+                    "XML 닫는 태그 위치가 잘못되었습니다."
+                ))?
             }
-            Event::Eof => ensure!(self.depth == 0, "XLSXのXMLが途中で終了しました"),
-            Event::DocType(_) => bail!("XLSXのDTDは未対応です"),
+            Event::Eof => ensure!(
+                self.depth == 0,
+                tr!(
+                    "XLSXのXMLが途中で終了しました",
+                    "Unexpected end of XML in the XLSX file.",
+                    "XLSX 文件中的 XML 意外结束。",
+                    "XLSX 파일의 XML이 예기치 않게 끝났습니다."
+                )
+            ),
+            Event::DocType(_) => bail!(tr!(
+                "XLSXのDTDは未対応です",
+                "DTDs in XLSX files are not supported.",
+                "不支持 XLSX 文件中的 DTD。",
+                "XLSX 파일의 DTD는 지원하지 않습니다."
+            )),
             _ => {}
         }
         Ok(event)
@@ -192,12 +291,22 @@ impl<R: BufRead> Xml<R> {
                     text.push_str(&quick_xml::escape::unescape(&entity)?);
                 }
                 Event::End(e) if e.local_name().as_ref() == end => return Ok(text),
-                Event::Eof => bail!("セルが途中で終了しました"),
+                Event::Eof => bail!(tr!(
+                    "セルが途中で終了しました",
+                    "Unexpected end of cell.",
+                    "单元格数据意外结束。",
+                    "셀 데이터가 예기치 않게 끝났습니다."
+                )),
                 _ => {}
             }
             ensure!(
                 text.len() <= MAX_CELL_BYTES,
-                "セルの展開サイズが1MiBを超えています"
+                tr!(
+                    "セルの展開サイズが1MiBを超えています",
+                    "Decoded cell content exceeds 1 MiB.",
+                    "单元格内容解码后超过 1 MiB。",
+                    "디코딩한 셀의 크기가 1 MiB를 초과합니다."
+                )
             );
         }
     }
@@ -213,21 +322,46 @@ impl<R: BufRead> Xml<R> {
                         Some(r) => column(&r, line)?,
                         None => last + 1,
                     };
-                    ensure!(col > last && col <= MAX_COLS, "列の位置が不正です");
+                    ensure!(
+                        col > last && col <= MAX_COLS,
+                        tr!(
+                            "列の位置が不正です",
+                            "Invalid column position.",
+                            "列位置无效。",
+                            "열 위치가 잘못되었습니다."
+                        )
+                    );
                     last = col;
                     let ty = attr(&e, b"t")?.unwrap_or_default();
-                    if let Some(s) = self
-                        .cell(&ty, strings)
-                        .map_err(|e| anyhow::anyhow!("{col}列目: {e}"))?
-                    {
+                    if let Some(s) = self.cell(&ty, strings).map_err(|e| {
+                        anyhow::anyhow!(trf!(
+                            "{col}列目: {e}",
+                            "Column {col}: {e}",
+                            "第 {col} 列：{e}",
+                            "{col}열: {e}"
+                        ))
+                    })? {
                         bytes += s.len();
-                        ensure!(bytes <= MAX_ROW_BYTES, "行のサイズが32MiBを超えています");
+                        ensure!(
+                            bytes <= MAX_ROW_BYTES,
+                            tr!(
+                                "行のサイズが32MiBを超えています",
+                                "Row size exceeds 32 MiB.",
+                                "行大小超过 32 MiB。",
+                                "행 크기가 32 MiB를 초과합니다."
+                            )
+                        );
                         values.resize(col - 1, None);
                         values.push(Some(s));
                     }
                 }
                 Event::End(e) if e.local_name().as_ref() == b"row" => return Ok(values),
-                Event::Eof => bail!("行が途中で終了しました"),
+                Event::Eof => bail!(tr!(
+                    "行が途中で終了しました",
+                    "Unexpected end of row.",
+                    "行数据意外结束。",
+                    "행 데이터가 예기치 않게 끝났습니다."
+                )),
                 _ => {}
             }
         }
@@ -246,12 +380,22 @@ impl<R: BufRead> Xml<R> {
                     value = Some(self.value(b"is")?)
                 }
                 Event::End(e) if e.local_name().as_ref() == b"c" => break,
-                Event::Eof => bail!("セルが途中で終了しました"),
+                Event::Eof => bail!(tr!(
+                    "セルが途中で終了しました",
+                    "Unexpected end of cell.",
+                    "单元格数据意外结束。",
+                    "셀 데이터가 예기치 않게 끝났습니다."
+                )),
                 _ => {}
             }
         }
         if formula && value.as_ref().is_none_or(|v| v.is_empty() && ty != "str") {
-            bail!("数式の保存結果がありません。再計算して保存したブックを開いてください");
+            bail!(tr!(
+                "数式の保存結果がありません。再計算して保存したブックを開いてください",
+                "No cached formula result. Recalculate and save the workbook, then reopen it.",
+                "没有已保存的公式结果。请重新计算并保存工作簿，然后再打开。",
+                "저장된 수식 결과가 없습니다. 통합 문서를 다시 계산하고 저장한 후 다시 여세요."
+            ));
         }
         let Some(v) = value else { return Ok(None) };
         Ok(Some(match ty {
@@ -261,12 +405,27 @@ impl<R: BufRead> Xml<R> {
             "b" => match v.trim() {
                 "1" | "true" => "TRUE".into(),
                 "0" | "false" => "FALSE".into(),
-                _ => bail!("真偽値が不正です"),
+                _ => bail!(tr!(
+                    "真偽値が不正です",
+                    "Invalid Boolean value.",
+                    "布尔值无效。",
+                    "논리값이 잘못되었습니다."
+                )),
             },
-            "e" => bail!("Excelのエラー値が含まれています"),
+            "e" => bail!(tr!(
+                "Excelのエラー値が含まれています",
+                "The cell contains an Excel error value.",
+                "单元格包含 Excel 错误值。",
+                "셀에 Excel 오류 값이 있습니다."
+            )),
             "n" | "" if v.is_empty() => return Ok(None),
             "n" | "" => decimal(v)?,
-            _ => bail!("未対応のExcelセル形式です"),
+            _ => bail!(tr!(
+                "未対応のExcelセル形式です",
+                "Unsupported Excel cell type.",
+                "不支持此 Excel 单元格类型。",
+                "지원하지 않는 Excel 셀 형식입니다."
+            )),
         }))
     }
 }
@@ -276,12 +435,25 @@ fn column(reference: &str, line: u64) -> Result<usize> {
     let mut pos = 0;
     for c in reference.bytes().take_while(u8::is_ascii_uppercase) {
         col = col * 26 + usize::from(c - b'A' + 1);
-        ensure!(col <= MAX_COLS, "列番号が上限を超えています");
+        ensure!(
+            col <= MAX_COLS,
+            tr!(
+                "列番号が上限を超えています",
+                "Column number exceeds the limit.",
+                "列号超过上限。",
+                "열 번호가 제한을 초과합니다."
+            )
+        );
         pos += 1;
     }
     ensure!(
         col > 0 && reference[pos..].parse::<u64>()? == line,
-        "セル位置と行番号が一致しません"
+        tr!(
+            "セル位置と行番号が一致しません",
+            "Cell reference does not match the row number.",
+            "单元格位置与行号不符。",
+            "셀 위치와 행 번호가 일치하지 않습니다."
+        )
     );
     Ok(col)
 }
@@ -305,7 +477,12 @@ impl Shared {
                     Event::Start(e) if e.local_name().as_ref() == b"si" => {
                         ensure!(
                             offsets.len() <= 8_000_000,
-                            "共有文字列が800万件を超えています"
+                            tr!(
+                                "共有文字列が800万件を超えています",
+                                "The workbook contains more than 8 million shared strings.",
+                                "共享字符串超过 800 万个。",
+                                "공유 문자열이 800만 개를 초과합니다."
+                            )
                         );
                         let s = unescape_excel(xml.value(b"si")?)?;
                         writer.write_all(s.as_bytes())?;
@@ -321,14 +498,18 @@ impl Shared {
     }
 
     fn get(&mut self, index: usize) -> Result<String> {
-        let start = *self
-            .offsets
-            .get(index)
-            .context("共有文字列が見つかりません")?;
-        let end = *self
-            .offsets
-            .get(index + 1)
-            .context("共有文字列の番号が不正です")?;
+        let start = *self.offsets.get(index).context(tr!(
+            "共有文字列が見つかりません",
+            "Shared string not found.",
+            "找不到共享字符串。",
+            "공유 문자열을 찾을 수 없습니다."
+        ))?;
+        let end = *self.offsets.get(index + 1).context(tr!(
+            "共有文字列の番号が不正です",
+            "Invalid shared string index.",
+            "共享字符串索引无效。",
+            "공유 문자열 인덱스가 잘못되었습니다."
+        ))?;
         let mut buf = vec![0; (end - start) as usize];
         self.data.seek(SeekFrom::Start(start))?;
         self.data.read_exact(&mut buf)?;
@@ -362,7 +543,15 @@ fn unescape_excel(s: String) -> Result<String> {
 
 fn decimal(value: String) -> Result<String> {
     let (mantissa, exp) = match value.split_once(['e', 'E']) {
-        Some((m, e)) => (m, e.parse::<i32>().context("数値の指数が不正です")?),
+        Some((m, e)) => (
+            m,
+            e.parse::<i32>().context(tr!(
+                "数値の指数が不正です",
+                "Invalid exponent in a number.",
+                "数值的指数无效。",
+                "숫자의 지수가 잘못되었습니다."
+            ))?,
+        ),
         None => (value.as_str(), 0),
     };
     let sign = if mantissa.starts_with('-') { "-" } else { "" };
@@ -375,7 +564,12 @@ fn decimal(value: String) -> Result<String> {
                 .bytes()
                 .chain(frac.bytes())
                 .all(|b| b.is_ascii_digit()),
-        "数値の保存形式が不正です"
+        tr!(
+            "数値の保存形式が不正です",
+            "Invalid stored number format.",
+            "存储的数值格式无效。",
+            "저장된 숫자 형식이 잘못되었습니다."
+        )
     );
     if exp == 0 && value.len() == mantissa.len() && !whole.is_empty() && !digits.ends_with('.') {
         return Ok(value);
@@ -433,7 +627,12 @@ impl<'a, 'e> Table<'a, 'e> {
             }
             ensure!(
                 self.names.is_some(),
-                "指定した見出し行に値がありません。見出し行を変更してください"
+                tr!(
+                    "指定した見出し行に値がありません。見出し行を変更してください",
+                    "The specified header row is empty. Choose a different row.",
+                    "指定的表头行为空。请选择其他行。",
+                    "지정한 머리글 행이 비어 있습니다. 다른 행을 선택하세요."
+                )
             );
         }
         if !values.is_empty() {
@@ -461,7 +660,12 @@ impl<'a, 'e> Table<'a, 'e> {
             .max(names.len());
         ensure!(
             width > 0,
-            "対象シートに読み取れる値がありません。見出し行を確認してください"
+            tr!(
+                "対象シートに読み取れる値がありません。見出し行を確認してください",
+                "No readable values in this sheet. Check the header row.",
+                "工作表中没有可读取的值。请检查表头行。",
+                "시트에 읽을 수 있는 값이 없습니다. 머리글 행을 확인하세요."
+            )
         );
         self.width = width;
         names.resize(width, None);
@@ -470,12 +674,18 @@ impl<'a, 'e> Table<'a, 'e> {
             .enumerate()
             .map(|(i, n)| {
                 n.filter(|s| !s.is_empty())
-                    .unwrap_or_else(|| format!("列{}", i + 1))
+                    .unwrap_or_else(|| trf!("列{}", "Column {}", "列{}", "열 {}", i + 1))
             })
             .collect();
         (self.emit)(Input::Header {
             names,
-            format: format!("XLSX · {}（数式は保存結果）", self.name),
+            format: trf!(
+                "XLSX · {}（数式は保存結果）",
+                "XLSX · {} (cached formula results)",
+                "XLSX · {}（公式使用已保存的结果）",
+                "XLSX · {} (저장된 수식 결과 사용)",
+                self.name
+            ),
         })?;
         for (line, row) in std::mem::take(&mut self.pending) {
             self.send(line, row)?;

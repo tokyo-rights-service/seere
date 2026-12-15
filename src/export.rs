@@ -37,7 +37,7 @@ impl Destination {
     fn check_cancel(&self) -> Result<()> {
         ensure!(
             !self.stop.as_ref().is_some_and(|flag| flag.is_cancelled()),
-            "中止"
+            tr!("中止", "Cancelled", "已取消", "취소됨")
         );
         Ok(())
     }
@@ -53,18 +53,40 @@ impl Destination {
     fn validate(&self, originals: &[PathBuf]) -> Result<()> {
         ensure!(
             !originals.contains(&self.path),
-            "原本への上書きはできません。"
+            tr!(
+                "原本への上書きはできません。",
+                "Cannot overwrite the source file.",
+                "无法覆盖源文件。",
+                "원본 파일을 덮어쓸 수 없습니다."
+            )
         );
         let current = identity(&self.path)?;
         ensure!(
             current == self.selected,
-            "選択後に出力先が変更されました。保存先を選び直してください。"
+            tr!(
+                "選択後に出力先が変更されました。保存先を選び直してください。",
+                "The destination changed after you selected it. Choose the destination again.",
+                "导出目标在选定后已更改。请重新选择保存位置。",
+                "선택한 후에 내보내기 대상이 변경되었습니다. 저장 위치를 다시 선택하세요."
+            )
         );
         if let Some(output) = current {
             for source in originals {
-                let original =
-                    Handle::from_path(source).context("原本との同一性を確認できません。")?;
-                ensure!(output != original, "原本への上書きはできません。");
+                let original = Handle::from_path(source).context(tr!(
+                    "原本との同一性を確認できません。",
+                    "Could not verify whether the destination is the source file.",
+                    "无法确认目标文件与源文件是否为同一文件。",
+                    "대상 파일과 원본 파일이 동일한지 확인할 수 없습니다."
+                ))?;
+                ensure!(
+                    output != original,
+                    tr!(
+                        "原本への上書きはできません。",
+                        "Cannot overwrite the source file.",
+                        "无法覆盖源文件。",
+                        "원본 파일을 덮어쓸 수 없습니다."
+                    )
+                );
             }
         }
         Ok(())
@@ -75,13 +97,30 @@ fn identity(dst: &Path) -> Result<Option<Handle>> {
     let meta = match fs::symlink_metadata(dst) {
         Ok(meta) => meta,
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(e).context("出力先を確認できません。"),
+        Err(e) => {
+            return Err(e).context(tr!(
+                "出力先を確認できません。",
+                "Could not verify the export destination.",
+                "无法确认导出目标。",
+                "내보내기 대상을 확인할 수 없습니다."
+            ));
+        }
     };
     ensure!(
         meta.is_file() || meta.is_symlink(),
-        "出力先に通常のファイルを指定してください。"
+        tr!(
+            "出力先に通常のファイルを指定してください。",
+            "Select a regular file as the export destination.",
+            "请选择普通文件作为导出目标。",
+            "일반 파일을 내보내기 대상으로 선택하세요."
+        )
     );
-    let output = Handle::from_path(dst).context("出力先を開けません。")?;
+    let output = Handle::from_path(dst).context(tr!(
+        "出力先を開けません。",
+        "Could not open the destination file.",
+        "无法打开目标文件。",
+        "대상 파일을 열 수 없습니다."
+    ))?;
     Ok(Some(output))
 }
 
@@ -89,8 +128,11 @@ fn discard(file: NamedTempFile, error: anyhow::Error) -> anyhow::Error {
     let path = file.path().to_owned();
     match file.close() {
         Ok(()) => error,
-        Err(e) => error.context(format!(
+        Err(e) => error.context(trf!(
             "一時ファイルを削除できませんでした（{e}）。使用中のアプリを閉じて削除してください。{}",
+            "Could not remove the temporary file ({e}). Close any apps using it, then delete {}.",
+            "无法删除临时文件（{e}）。请关闭正在使用该文件的应用，然后删除 {}。",
+            "임시 파일을 삭제하지 못했습니다({e}). 사용 중인 앱을 닫은 후 다음 파일을 삭제하세요. {}",
             path.display()
         )),
     }
@@ -105,10 +147,23 @@ pub fn write(
     header: bool,
     produce: impl FnOnce(&mut dyn FnMut(&[Option<String>]) -> Result<()>) -> Result<()>,
 ) -> Result<u64> {
-    ensure!(!names.is_empty(), "出力する列を選んでください。");
+    ensure!(
+        !names.is_empty(),
+        tr!(
+            "出力する列を選んでください。",
+            "Select columns to export.",
+            "请选择要导出的列。",
+            "내보낼 열을 선택하세요."
+        )
+    );
     ensure!(
         matches!(delimiter, b',' | b'\t'),
-        "CSVまたはTSVを指定してください。"
+        tr!(
+            "CSVまたはTSVを指定してください。",
+            "Choose CSV or TSV.",
+            "请选择 CSV 或 TSV。",
+            "CSV 또는 TSV를 선택하세요."
+        )
     );
     dst.check_cancel()?;
     dst.validate(originals)?;
@@ -117,8 +172,12 @@ pub fn write(
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
-    let mut temp =
-        NamedTempFile::new_in(directory).context("保存先に一時ファイルを作成できません。")?;
+    let mut temp = NamedTempFile::new_in(directory).context(tr!(
+        "保存先に一時ファイルを作成できません。",
+        "Could not create a temporary file in the destination folder.",
+        "无法在目标文件夹中创建临时文件。",
+        "대상 폴더에 임시 파일을 만들 수 없습니다."
+    ))?;
     let encode = (|| -> Result<u64> {
         if bom {
             temp.write_all(b"\xef\xbb\xbf")?;
@@ -133,12 +192,25 @@ pub fn write(
         let mut rows = 0_u64;
         let mut failed = false;
         produce(&mut |row| {
-            ensure!(!failed, "出力は既に失敗しています。");
+            ensure!(
+                !failed,
+                tr!(
+                    "出力は既に失敗しています。",
+                    "The export has already failed.",
+                    "导出已失败。",
+                    "내보내기가 이미 실패했습니다."
+                )
+            );
             failed = true;
             ensure!(
                 row.len() == names.len(),
-                "{}件目の列数が一致しません。",
-                rows + 1
+                trf!(
+                    "{}件目の列数が一致しません。",
+                    "Column count mismatch in record {}.",
+                    "第 {} 条记录的列数不符。",
+                    "{}번째 레코드의 열 수가 일치하지 않습니다.",
+                    rows + 1
+                )
             );
             csv.write_record(row.iter().map(|v| v.as_deref().unwrap_or_default()))?;
             rows += 1;
@@ -146,13 +218,28 @@ pub fn write(
             Ok(())
         })?;
         // A producer must not turn a failed row write into a successful export.
-        ensure!(!failed, "行の書き込みに失敗しました。");
-        csv.flush()
-            .context("出力を完了できません。保存先の空き容量を確認してください。")?;
+        ensure!(
+            !failed,
+            tr!(
+                "行の書き込みに失敗しました。",
+                "Could not write the row.",
+                "无法写入行数据。",
+                "행을 쓰지 못했습니다."
+            )
+        );
+        csv.flush().context(tr!(
+            "出力を完了できません。保存先の空き容量を確認してください。",
+            "Could not finish the export. Check the available disk space.",
+            "无法完成导出。请检查目标位置的可用空间。",
+            "내보내기를 완료하지 못했습니다. 저장 위치의 여유 공간을 확인하세요."
+        ))?;
         drop(csv);
-        temp.as_file()
-            .sync_all()
-            .context("出力ファイルをディスクに保存できません。")?;
+        temp.as_file().sync_all().context(tr!(
+            "出力ファイルをディスクに保存できません。",
+            "Could not save the exported file to disk.",
+            "无法将导出文件保存到磁盘。",
+            "내보낸 파일을 디스크에 저장할 수 없습니다."
+        ))?;
         dst.validate(originals)?;
         Ok(rows)
     })();
@@ -162,7 +249,10 @@ pub fn write(
         Err(e) => return Err(discard(temp, e)),
     };
     if dst.stop.as_ref().is_some_and(|state| !state.begin_commit()) {
-        return Err(discard(temp, anyhow::anyhow!("中止")));
+        return Err(discard(
+            temp,
+            anyhow::anyhow!(tr!("中止", "Cancelled", "已取消", "취소됨")),
+        ));
     }
     // Windows cannot atomically replace some files while a destination
     // handle is open. Release it only after both identity checks.
@@ -172,7 +262,12 @@ pub fn write(
         temp.persist_noclobber(dst.path())
     };
     if let Err(e) = committed {
-        return Err(discard(e.file, e.error.into())).context("出力ファイルを確定できません。");
+        return Err(discard(e.file, e.error.into())).context(tr!(
+            "出力ファイルを確定できません。",
+            "Could not finalize the exported file.",
+            "无法完成导出文件的保存。",
+            "내보낸 파일의 저장을 완료할 수 없습니다."
+        ));
     }
     Ok(rows)
 }

@@ -59,9 +59,12 @@ impl Pending {
                 Ok(Signal::Done(r)) => return Some(r),
                 Err(mpsc::TryRecvError::Empty) => return None,
                 Err(mpsc::TryRecvError::Disconnected) => {
-                    return Some(Err(anyhow::anyhow!(
-                        "処理が終了しました。もう一度お試しください。"
-                    )));
+                    return Some(Err(anyhow::anyhow!(tr!(
+                        "処理が終了しました。もう一度お試しください。",
+                        "Processing stopped. Please try again.",
+                        "处理已停止。请重试。",
+                        "처리가 중단되었습니다. 다시 시도하세요."
+                    ))));
                 }
             }
         }
@@ -74,6 +77,7 @@ impl Drop for Pending {
 }
 
 struct Job {
+    language: crate::i18n::Language,
     // A closed tab drops Pending, but the database worker may still be
     // finishing the job. Hold this token until its work actually ends.
     _active: Arc<()>,
@@ -85,9 +89,15 @@ struct Job {
 }
 impl Job {
     fn run(self, store: &Store) {
+        crate::i18n::set_language(self.language);
         if self.stop.is_cancelled() {
             self.ctx.request_repaint();
-            let _ = self.tx.send(Signal::Done(Err(anyhow::anyhow!("中止"))));
+            let _ = self.tx.send(Signal::Done(Err(anyhow::anyhow!(tr!(
+                "中止",
+                "Cancelled",
+                "已取消",
+                "취소됨"
+            )))));
             self.ctx.request_repaint();
             return;
         }
@@ -232,6 +242,7 @@ impl Queue {
         };
         self.submitted.set(self.submitted.get().wrapping_add(1));
         let _ = lane.as_ref().unwrap().send(Job {
+            language: crate::i18n::language(),
             _active: self.active.clone(),
             task,
             stop: stop.clone(),
@@ -256,5 +267,50 @@ impl Drop for Queue {
         if let Some(h) = self.thread.take() {
             let _ = h.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::i18n::{Language::*, set_language};
+    use std::time::Duration;
+
+    #[test]
+    fn imports_use_the_language_at_submission_and_preserve_data() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("source.tsv");
+        std::fs::write(&path, "合計\t한국어\n")?;
+        let queue = Queue::start()?;
+        let ctx = Context::default();
+        for (language, column, delimiter) in [
+            (En, "Column 1", "Delimiter Tab"),
+            (Zh, "列1", "分隔符 制表符"),
+            (Ko, "열 1", "구분 기호 탭"),
+            (Ja, "列1", "区切り タブ"),
+        ] {
+            set_language(language);
+            let options = ImportOptions {
+                header: None,
+                encoding: "UTF-8".into(),
+                ..ImportOptions::default()
+            };
+            let pending = queue.submit(Task::Import(path.clone(), options), &ctx);
+            set_language(Ja);
+            let result = loop {
+                if let Signal::Done(result) =
+                    pending.messages.recv_timeout(Duration::from_secs(15))?
+                {
+                    break result?;
+                }
+            };
+            let Outcome::Show(snapshot, page) = result else {
+                panic!("expected an imported table")
+            };
+            assert_eq!(snapshot.table.names[0], column);
+            assert!(snapshot.table.format.ends_with(delimiter));
+            assert_eq!(page.rows[0].1, [Some("合計".into()), Some("한국어".into())]);
+        }
+        Ok(())
     }
 }

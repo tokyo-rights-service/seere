@@ -1,6 +1,7 @@
 .start { padding: clamp(2rem, 5vw, 4rem) 0 2.5rem; }
 .start h1 { margin: .3em 0; }
 .start p { max-width: 46em; font-size: 1.1rem; }
+.start p + p { margin-top: .8em; }
 .samples {
   display: flex;
   align-items: center;

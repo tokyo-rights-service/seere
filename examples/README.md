@@ -2,7 +2,7 @@
 
 Open [left.csv](left.csv) and [right.csv](right.csv) as UTF-8, comma-separated files with headers in the first row. Use the first file as the left input. Keep all three keys as text so that `01` retains its leading zero.
 
-Match the columns by name using the pairs below. Only the two sums need numeric columns.
+Choose **Compare totals**. The sample files use Japanese column names in every interface language. Match the columns using the pairs below. Only the two sums need numeric columns.
 
 | Left | Right | Use |
 | --- | --- | --- |
@@ -24,4 +24,4 @@ Across the whole file, both sides have two distinct tags, `p` and `q`. The right
 
 ## A file containing two tables
 
-Open [multiple-tables.tsv](multiple-tables.tsv) on its own. This fictional inventory report has two tables, each with eight records. **表1** has 239 units received and 109 dispatched. **表2** has 130 units counted. The first two lines and the control count on line 12 are available under **付帯情報**. Choose **全体** to inspect all 21 records, including the two headers. The product codes should keep their leading zeros.
+Open [multiple-tables.tsv](multiple-tables.tsv) on its own. This fictional inventory report has two tables, each with eight records. **Table 1** has 239 units received and 109 dispatched. **Table 2** has 130 units counted. The first two lines and the control count on line 12 are available under **Metadata**. Choose **Full view** to inspect all 21 records, including the two headers. The product codes should keep their leading zeros.

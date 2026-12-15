@@ -31,8 +31,9 @@
         <p class="formats">CSV <i aria-hidden="true">✦</i> TSV <i aria-hidden="true">✦</i> TXT <i aria-hidden="true">✦</i> XLSX</p>
         <h1>打开表格，<br><span>快速查找数据。</span></h1>
         <p class="intro"><strong>seere 是一款开源表格查看器，任何人都可以免费使用。</strong> 加载大型 CSV 或 Excel 文件时，你可以先查看开头几行。加载完成后，即可筛选所需的行，查看合计和记录数。原始文件保持不变。</p>
+        <p class="languages">应用界面支持简体中文、日语、英语和韩语。</p>
         <div class="actions">
-          <a class="button" href="#download">下载 <span aria-hidden="true">↓</span></a>
+          <a class="button" href="#windows-preview">下载 <span aria-hidden="true">↓</span></a>
           <div>
             <a href="guide-zh-CN.html">详细使用指南 <span aria-hidden="true">→</span></a>
             <a href="https://github.com/tokyo-rights-service/seere">GitHub <span aria-hidden="true">↗</span></a>
@@ -49,9 +50,9 @@
       <div class="wrap guide">
         <div>
           <h2>基本操作</h2>
-          <p>应用界面为日语。粗体字对应界面中的日文名称。</p>
-          <a class="preview" href="totals.png">
-            <img src="totals.png" width="1220" height="780" loading="lazy" alt="示例表格中有四行数据，底部显示数量合计为 12，分数合计为 190。">
+          <p>在应用顶部的“<span lang="en">Language</span>”菜单中选择简体中文。</p>
+          <a class="preview" href="totals-zh-CN.png">
+            <img src="totals-zh-CN.png" width="1220" height="780" loading="lazy" alt="示例表格中有四行数据，底部显示数量合计为 12，分数合计为 190。">
             放大查看 <span aria-hidden="true">↗</span>
           </a>
           <a href="guide-zh-CN.html">查看图文操作指南 <span aria-hidden="true">→</span></a>
@@ -59,35 +60,44 @@
         <ol>
           <li>
             <h3>打开文件</h3>
-            <p>将文件拖入窗口。在<strong lang="ja">読込設定</strong>中，可以为 CSV、TSV 和带分隔符的 TXT 文件选择字符编码和分隔符，也可以为 XLSX 文件选择工作表。</p>
+            <p>将文件拖入窗口。在<strong>导入设置</strong>中，可以为 CSV、TSV 和带分隔符的 TXT 文件选择字符编码和分隔符，也可以为 XLSX 文件选择工作表。</p>
           </li>
           <li>
             <h3>筛选行</h3>
-            <p>选中一列，设置条件并输入要查找的值，然后点击<strong lang="ja">適用</strong>。点击<strong lang="ja">列条件を解除</strong>可清除所有列的筛选条件。</p>
+            <p>选中一列，设置条件并输入要查找的值，然后点击<strong>应用</strong>。点击<strong>清除列筛选</strong>可清除所有列的筛选条件。</p>
           </li>
           <li>
             <h3>查看合计</h3>
-            <p>数值列默认启用<strong lang="ja">合計</strong>。表格底部显示所有页面中符合筛选条件的行的合计值。</p>
+            <p>数值列默认启用<strong>合计</strong>。表格底部显示所有页面中符合筛选条件的行的合计值。</p>
           </li>
           <li>
             <h3>查看唯一值和频次</h3>
-            <p>选中一列，点击<strong lang="ja">ユニーク件数</strong>查看不同值的数量，点击<strong lang="ja">値の一覧</strong>查看每个值及其出现次数。</p>
+            <p>选中一列，点击<strong>唯一值数</strong>查看不同值的数量，点击<strong>值列表</strong>查看每个值及其出现次数。</p>
           </li>
           <li>
             <h3>比较两张表</h3>
-            <p>打开两张表，点击<strong lang="ja">集計して比較</strong>。将左右两张表的分组列和汇总项一一配对，然后点击<strong lang="ja">比較を実行</strong>。差值为右侧的值减去左侧的值。</p>
+            <p>打开两张表，点击<strong>汇总比较</strong>。将左右两张表的分组列和汇总项一一配对，然后点击<strong>开始比较</strong>。差值为右侧的值减去左侧的值。</p>
           </li>
         </ol>
       </div>
     </section>
 
+    <section id="windows-preview" class="wrap" aria-labelledby="preview-title">
+      <div>
+        <h2 id="preview-title">Windows 预览版</h2>
+        <p>请在 GitHub 上下载 <strong>0.1.5-preview.3</strong>，根据电脑的处理器选择 x64 或 ARM64 安装程序。</p>
+        <p>两个安装程序均未签名，Windows 可能会显示警告或阻止安装。预览版需要手动更新。</p>
+      </div>
+      <a class="button" href="https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.3">在 GitHub 获取预览版 <span aria-hidden="true">↗</span></a>
+    </section>
+
     <section id="download" class="wrap" aria-labelledby="download-title">
       <div>
-        <h2 id="download-title">下载</h2>
+        <h2 id="download-title">正式版下载</h2>
         <p role="status" data-pending="即将发布。发布后，您可以在这里直接下载。" data-paused="已暂停下载。"
            data-error="无法获取下载信息。" data-loading="正在检查发布状态…"></p>
         <button type="button" hidden>重试</button>
-        <noscript>请启用 JavaScript 以下载 seere。</noscript>
+        <noscript>请启用 JavaScript 以下载正式版。</noscript>
         <h3>如何选择版本？</h3>
         <p>在 Windows 中打开“设置”→“系统”→“关于”，查看“系统类型”。基于 x64 的处理器请选择 x64，基于 ARM 的处理器请选择 ARM64。</p>
         <p>在 Mac 上，打开苹果菜单 →“关于本机”查看芯片。需要 Apple M 系列芯片，不支持 Intel Mac。</p>

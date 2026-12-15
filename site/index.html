@@ -31,8 +31,9 @@
         <p class="formats">CSV <i aria-hidden="true">✦</i> TSV <i aria-hidden="true">✦</i> TXT <i aria-hidden="true">✦</i> XLSX</p>
         <h1>表をひらいて、<br><span>すばやく調べる。</span></h1>
         <p class="intro"><strong><span>seere は誰でも無料で使える</span><span>オープンソースの表ビューアです。</span></strong> 大きな CSV や Excel ファイルでも、最初の数行はすぐに表示されます。読み込みが終わったら、必要な行に絞って合計や件数を確認できます。元のファイルはそのままです。</p>
+        <p class="languages">アプリの表示言語は日本語・英語・中国語（簡体字）・韓国語の4言語です。</p>
         <div class="actions">
-          <a class="button" href="#download">ダウンロード <span aria-hidden="true">↓</span></a>
+          <a class="button" href="#windows-preview">ダウンロード <span aria-hidden="true">↓</span></a>
           <div>
             <a href="guide.html">詳しい使い方 <span aria-hidden="true">→</span></a>
             <a href="https://github.com/tokyo-rights-service/seere">GitHub <span aria-hidden="true">↗</span></a>
@@ -49,7 +50,7 @@
       <div class="wrap guide">
         <div>
           <h2>基本の使い方</h2>
-          <p>アプリの画面は日本語です。</p>
+          <p>表示言語はアプリ上部の「<span lang="en">Language</span>」で選べます。ここでは日本語の画面で説明します。</p>
           <a class="preview" href="totals.png">
             <img src="totals.png" width="1220" height="780" loading="lazy" alt="4行のサンプルデータ。最下部に個数の合計12、スコアの合計190を表示。">
             画面を拡大 <span aria-hidden="true">↗</span>
@@ -81,13 +82,22 @@
       </div>
     </section>
 
+    <section id="windows-preview" class="wrap" aria-labelledby="preview-title">
+      <div>
+        <h2 id="preview-title">Windows 試用版</h2>
+        <p><strong>0.1.5-preview.3</strong> は x64・ARM64 に対応しています。GitHub でお使いの PC に合うインストーラーを選んでください。</p>
+        <p>未署名のため、Windows が警告を表示したり、実行をブロックしたりする場合があります。更新は手動です。</p>
+      </div>
+      <a class="button" href="https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.3">GitHub で試用版を入手 <span aria-hidden="true">↗</span></a>
+    </section>
+
     <section id="download" class="wrap" aria-labelledby="download-title">
       <div>
-        <h2 id="download-title">ダウンロード</h2>
+        <h2 id="download-title">正式版のダウンロード</h2>
         <p role="status" data-pending="公開準備中です。公開後はここから直接ダウンロードできます。" data-paused="現在、配布を一時停止しています。"
            data-error="配布情報を取得できませんでした。" data-loading="公開状況を確認しています…"></p>
         <button type="button" hidden>再確認</button>
-        <noscript>ダウンロードには JavaScript を有効にしてください。</noscript>
+        <noscript>正式版のダウンロードには JavaScript を有効にしてください。</noscript>
         <h3>どの版を選べばいい？</h3>
         <p>Windows の「設定」→「システム」→「バージョン情報」で「システムの種類」を確認します。x64 ベースなら x64、ARM ベースなら ARM64 を選んでください。</p>
         <p>Mac は Apple メニューの「この Mac について」でチップ名を確認します。Apple M シリーズに対応しています。Intel Mac では使えません。</p>

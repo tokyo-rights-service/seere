@@ -41,9 +41,19 @@ pub fn show(ui: &mut Ui, artwork: &egui::TextureHandle) -> bool {
         }
         ui.label(
             RichText::new(if hovering {
-                "ここにドロップして開く"
+                tr!(
+                    "ここにドロップして開く",
+                    "Drop here to open",
+                    "松开即可打开",
+                    "여기에 놓아 열기"
+                )
             } else {
-                "ファイルをここにドロップ"
+                tr!(
+                    "ファイルをここにドロップ",
+                    "Drop files here",
+                    "将文件拖放到此处",
+                    "여기에 파일을 끌어다 놓으세요"
+                )
             })
             .size(title_size)
             .strong()
@@ -59,7 +69,7 @@ pub fn show(ui: &mut Ui, artwork: &egui::TextureHandle) -> bool {
         let open = ui
             .add(
                 egui::Button::new(
-                    RichText::new("ファイルを開く")
+                    RichText::new(tr!("ファイルを開く", "Open files", "打开文件", "파일 열기"))
                         .size(15.)
                         .color(Color32::WHITE),
                 )
@@ -71,9 +81,14 @@ pub fn show(ui: &mut Ui, artwork: &egui::TextureHandle) -> bool {
             .clicked();
         ui.add_space(space);
         ui.label(
-            RichText::new("読み取り専用  ・  この端末内で処理")
-                .size(13.)
-                .color(MUTED),
+            RichText::new(tr!(
+                "読み取り専用  ・  この端末内で処理",
+                "Read-only  ·  Processed on this device",
+                "只读  ·  在本机处理",
+                "읽기 전용  ·  이 기기에서 처리"
+            ))
+            .size(13.)
+            .color(MUTED),
         );
         open
     })

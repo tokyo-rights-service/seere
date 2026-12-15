@@ -39,7 +39,12 @@ impl CompareUi {
 
     fn validate(&self, left: usize, right: usize) -> Result<(), &'static str> {
         if self.keys.is_empty() || self.metrics.is_empty() {
-            return Err("グループ化する列と集計項目をそれぞれ1組以上指定してください。");
+            return Err(tr!(
+                "グループ化する列と集計項目をそれぞれ1組以上指定してください。",
+                "Select at least one pair of grouping columns and one metric.",
+                "请至少指定一组分组列和一项汇总项。",
+                "그룹화할 열과 집계 항목을 각각 한 쌍 이상 지정하세요."
+            ));
         }
         if self
             .keys
@@ -47,14 +52,24 @@ impl CompareUi {
             .chain(&self.metrics)
             .any(|m| m.left >= left || m.right >= right)
         {
-            return Err("左右それぞれに利用可能な列を指定してください。");
+            return Err(tr!(
+                "左右それぞれに利用可能な列を指定してください。",
+                "Select available columns on both sides.",
+                "请分别指定左右两侧可用的列。",
+                "양쪽에서 사용 가능한 열을 지정하세요."
+            ));
         }
         for (index, m) in self.keys.iter().enumerate() {
             if self.keys[..index]
                 .iter()
                 .any(|prev| prev.left == m.left || prev.right == m.right)
             {
-                return Err("グループ化する列に同じ列を複数回指定することはできません。");
+                return Err(tr!(
+                    "グループ化する列に同じ列を複数回指定することはできません。",
+                    "Use each grouping column only once.",
+                    "不能重复指定同一分组列。",
+                    "같은 열을 그룹화에 여러 번 사용할 수 없습니다."
+                ));
             }
         }
         for (index, m) in self.metrics.iter().enumerate() {
@@ -62,7 +77,12 @@ impl CompareUi {
                 .iter()
                 .any(|prev| prev.left == m.left && prev.right == m.right && prev.unique == m.unique)
             {
-                return Err("集計する列の組み合わせと方法が重複しています。");
+                return Err(tr!(
+                    "集計する列の組み合わせと方法が重複しています。",
+                    "This column pair and aggregation method are already in use.",
+                    "汇总列组合及方法重复。",
+                    "집계할 열 조합과 방법이 중복되었습니다."
+                ));
             }
         }
         Ok(())
@@ -87,8 +107,21 @@ impl CompareUi {
                 let width = (screen.width() - 72.0).clamp(300.0, 762.0);
                 ui.set_width(width);
                 ui.spacing_mut().item_spacing = vec2(8., 8.);
-                ui.heading(RichText::new("集計して比較").color(PURPLE));
-                ui.label("各表で現在抽出している全行を集計します。差は「右 − 左」です。");
+                ui.heading(
+                    RichText::new(tr!(
+                        "集計して比較",
+                        "Compare totals",
+                        "汇总比较",
+                        "집계 비교"
+                    ))
+                    .color(PURPLE),
+                );
+                ui.label(tr!(
+                    "各表で現在抽出している全行を集計します。差は「右 − 左」です。",
+                    "Includes all filtered rows in each table. Difference = right − left.",
+                    "汇总各表当前筛选出的所有行。差值 = 右 − 左。",
+                    "각 표에서 필터링된 모든 행을 집계합니다. 차이 = 오른쪽 − 왼쪽."
+                ));
                 ui.separator();
                 let index = |id| tables.iter().position(|item| item.0 == id);
                 let left_index = self
@@ -97,8 +130,13 @@ impl CompareUi {
                     .or_else(|| index(active))
                     .unwrap_or(0);
                 let Some(first) = tables.get(left_index) else {
-                    ui.label("取り込みが完了した表が2つ必要です。");
-                    cancel = ui.button("閉じる").clicked();
+                    ui.label(tr!(
+                        "取り込みが完了した表が2つ必要です。",
+                        "Two fully loaded tables are required.",
+                        "需要两个已加载完毕的表。",
+                        "불러오기가 완료된 표 두 개가 필요합니다."
+                    ));
+                    cancel = ui.button(tr!("閉じる", "Close", "关闭", "닫기")).clicked();
                     return;
                 };
                 let right_index = self
@@ -107,8 +145,13 @@ impl CompareUi {
                     .filter(|&i| tables[i].0 != first.0)
                     .or_else(|| tables.iter().position(|item| item.0 != first.0));
                 let Some(right_index) = right_index else {
-                    ui.label("比較する別の表を開き、取り込みの完了後にお試しください。");
-                    cancel = ui.button("閉じる").clicked();
+                    ui.label(tr!(
+                        "比較する別の表を開き、取り込みの完了後にお試しください。",
+                        "Open another table and wait for it to load, then try again.",
+                        "请打开另一个要比较的表，加载完成后重试。",
+                        "비교할 다른 표를 열고 불러오기가 끝나면 다시 시도하세요."
+                    ));
+                    cancel = ui.button(tr!("閉じる", "Close", "关闭", "닫기")).clicked();
                     return;
                 };
                 let mut left = left_index;
@@ -120,21 +163,21 @@ impl CompareUi {
                     .show(ui, |ui| {
                         let inner = width.max(652.) - 18.;
                         ui.set_min_width(inner);
-                        let tab_width = (inner - 124.) / 2.;
+                        let tab_width = (inner - 160.) / 2.;
                         ui.horizontal(|ui| {
-                            ui.strong("左");
+                            ui.strong(tr!("左", "Left", "左侧", "왼쪽"));
                             table_picker(ui, "left", &mut left, right, tables, tab_width);
-                            if ui.button("入替").clicked() {
+                            if ui.button(tr!("入替", "Swap", "交换", "바꾸기")).clicked() {
                                 self.swap();
                                 std::mem::swap(&mut left, &mut right);
                             }
-                            ui.strong("右");
+                            ui.strong(tr!("右", "Right", "右侧", "오른쪽"));
                             table_picker(ui, "right", &mut right, left, tables, tab_width);
                         });
                         self.choose(&tables[left], &tables[right]);
                         let a = &tables[left].2;
                         let b = &tables[right].2;
-                        let col_width = (inner - 310.) / 2.;
+                        let col_width = (inner - 380.) / 2.;
                         ui.add_space(6.);
                         ui.push_id("keys", |ui| {
                             mapping_section(ui, &mut self.keys, a, b, false, col_width)
@@ -150,12 +193,16 @@ impl CompareUi {
                     ui.colored_label(Color32::from_rgb(160, 46, 52), reason);
                 }
                 ui.horizontal(|ui| {
-                    let start =
-                        egui::Button::new(RichText::new("比較を実行").color(Color32::WHITE))
-                            .fill(PURPLE)
-                            .min_size(vec2(116., 32.));
+                    let start = egui::Button::new(
+                        RichText::new(tr!("比較を実行", "Compare", "开始比较", "비교 실행"))
+                            .color(Color32::WHITE),
+                    )
+                    .fill(PURPLE)
+                    .min_size(vec2(116., 32.));
                     submit = ui.add_enabled(check.is_ok(), start).clicked();
-                    cancel = ui.button("キャンセル").clicked();
+                    cancel = ui
+                        .button(tr!("キャンセル", "Cancel", "取消", "취소"))
+                        .clicked();
                 });
             });
         if submit {
@@ -201,7 +248,7 @@ fn table_picker(
 fn column_picker(ui: &mut Ui, id: &str, current: &mut usize, names: &[String], width: f32) {
     let display = |i: usize| {
         let Some(s) = names.get(i) else {
-            return "列を選択".to_owned();
+            return tr!("列を選択", "Select column", "选择列", "열 선택").to_owned();
         };
         let mut name: String = s.chars().take(96).collect();
         if name.len() < s.len() {
@@ -230,15 +277,17 @@ fn mapping_section(
 ) {
     ui.horizontal(|ui| {
         ui.strong(if metrics {
-            "集計項目"
+            tr!("集計項目", "Metrics", "汇总项", "집계 항목")
         } else {
-            "グループ化する列"
+            tr!("グループ化する列", "Group by", "分组列", "그룹화할 열")
         });
         let allow = metrics || fields.len() < left.len().min(right.len());
         if ui
             .add_enabled(
                 allow,
-                egui::Button::new(RichText::new("＋ 追加").color(PURPLE)),
+                egui::Button::new(
+                    RichText::new(tr!("＋ 追加", "+ Add", "＋ 添加", "＋ 추가")).color(PURPLE),
+                ),
             )
             .clicked()
         {
@@ -274,13 +323,21 @@ fn mapping_section(
                     egui::ComboBox::from_id_salt("method")
                         .width(108.)
                         .selected_text(if m.unique {
-                            "ユニーク件数"
+                            tr!("ユニーク件数", "Distinct count", "唯一值数", "고유값 수")
                         } else {
-                            "合計"
+                            tr!("合計", "Sum", "合计", "합계")
                         })
                         .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut m.unique, false, "合計");
-                            ui.selectable_value(&mut m.unique, true, "ユニーク件数");
+                            ui.selectable_value(
+                                &mut m.unique,
+                                false,
+                                tr!("合計", "Sum", "合计", "합계"),
+                            );
+                            ui.selectable_value(
+                                &mut m.unique,
+                                true,
+                                tr!("ユニーク件数", "Distinct count", "唯一值数", "고유값 수"),
+                            );
                         });
                     if !m.unique || before != m.unique {
                         m.numeric = !m.unique;
@@ -288,10 +345,16 @@ fn mapping_section(
                 }
                 ui.add_enabled(
                     !metrics || m.unique,
-                    egui::Checkbox::new(&mut m.numeric, "数字とする"),
+                    egui::Checkbox::new(
+                        &mut m.numeric,
+                        tr!("数字とする", "Treat as number", "视为数字", "숫자로 처리"),
+                    ),
                 );
                 if ui
-                    .add_enabled(can_remove, egui::Button::new("削除"))
+                    .add_enabled(
+                        can_remove,
+                        egui::Button::new(tr!("削除", "Remove", "删除", "삭제")),
+                    )
                     .clicked()
                 {
                     remove = Some(i);

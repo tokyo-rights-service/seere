@@ -125,7 +125,15 @@ impl Tab {
             label.push_str(&format!(" / {sheet}"));
         }
         if let Some(p) = self.tables.parts.get(self.tables.active) {
-            label.push_str(&format!(" / {}（元行 {}–{}）", p.label, p.start, p.end));
+            label.push_str(&trf!(
+                " / {}（元行 {}–{}）",
+                " / {} (source rows {}–{})",
+                " / {}（原始行 {}–{}）",
+                " / {} (원본 행 {}–{})",
+                p.label,
+                p.start,
+                p.end
+            ));
         }
         label
     }
@@ -173,7 +181,7 @@ impl Tab {
             .map(|(p, s)| {
                 (
                     s.key,
-                    format!("{label} / {}（{}–{}）", p.label, p.start, p.end),
+                    format!("{label} / {} ({}–{})", p.label, p.start, p.end),
                     &s.data,
                     s.count,
                 )
@@ -198,10 +206,20 @@ impl Tab {
         }
         let (r, c) = self.grid.cursor()?;
         let line = self.page.rows.get(r)?.0;
-        ui.small_button(format!("元の{line}行目へ"))
-            .on_hover_text("全体の絞り込みと並べ替えを解除して移動")
-            .clicked()
-            .then_some(Action::Locate(line, p.first - 1 + c))
+        ui.small_button(trf!(
+            "元の{line}行目へ",
+            "Go to source row {line}",
+            "转到原始行 {line}",
+            "원본 {line}행으로 이동"
+        ))
+        .on_hover_text(tr!(
+            "全体の絞り込みと並べ替えを解除して移動",
+            "Clear filters and sorting in the full view and go to this row",
+            "清除全表的筛选和排序并转到该行",
+            "전체 보기의 필터와 정렬을 해제하고 이동합니다"
+        ))
+        .clicked()
+        .then_some(Action::Locate(line, p.first - 1 + c))
     }
     pub(super) fn locate(&mut self, q: &Queue, ctx: &Context, line: u64, col: usize) {
         let f = &mut self.tables;

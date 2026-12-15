@@ -176,7 +176,15 @@ pub enum Notice {
 }
 impl Worker {
     pub fn check(&self) -> Result<()> {
-        ensure!(!self.cancel.is_cancelled(), "処理を中止しました");
+        ensure!(
+            !self.cancel.is_cancelled(),
+            tr!(
+                "処理を中止しました",
+                "Operation cancelled",
+                "操作已取消",
+                "작업을 취소했습니다"
+            )
+        );
         Ok(())
     }
     pub fn import(
@@ -215,7 +223,12 @@ impl Worker {
                 Input::Header { names, format } => {
                     ensure!(
                         writer.is_none() && !names.is_empty(),
-                        "見出しを読み取れません"
+                        tr!(
+                            "見出しを読み取れません",
+                            "Cannot read headers",
+                            "无法读取表头",
+                            "머리글을 읽을 수 없습니다"
+                        )
                     );
                     let fields = (0..names.len())
                         .map(|i| format!("c{i} VARCHAR"))
@@ -233,9 +246,22 @@ impl Worker {
                 Input::Widen(width) => {
                     ensure!(
                         width > t.names.len() && width <= if excel { 16384 } else { 65536 },
-                        "シート列数が不正です"
+                        tr!(
+                            "シート列数が不正です",
+                            "Invalid sheet column count",
+                            "工作表列数无效",
+                            "시트의 열 수가 잘못되었습니다"
+                        )
                     );
-                    writer.take().context("見出しがありません")?.flush()?;
+                    writer
+                        .take()
+                        .context(tr!(
+                            "見出しがありません",
+                            "Missing headers",
+                            "缺少表头",
+                            "머리글이 없습니다"
+                        ))?
+                        .flush()?;
                     let added = (t.names.len()..width)
                         .map(|i| format!("c{i} VARCHAR"))
                         .collect::<Vec<_>>();
@@ -264,8 +290,10 @@ impl Worker {
                     for (_, cells) in &mut sample {
                         cells.resize(width, None);
                     }
-                    t.names
-                        .extend((t.names.len()..width).map(|i| format!("列{}", i + 1)));
+                    t.names.extend(
+                        (t.names.len()..width)
+                            .map(|i| trf!("列{}", "Column {}", "列{}", "열 {}", i + 1)),
+                    );
                     profiles.resize(width, NumberProfile::default());
                     writer = Some(self.db.appender(&table)?);
                 }
@@ -290,7 +318,12 @@ impl Worker {
 
                     ensure!(
                         values.len() == t.names.len(),
-                        "元行 {line} の列数が異なります"
+                        trf!(
+                            "元行 {line} の列数が異なります",
+                            "Unexpected column count in source row {line}",
+                            "原始行 {line} 的列数不符",
+                            "원본 {line}행의 열 수가 다릅니다"
+                        )
                     );
                     t.max_payload = t
                         .max_payload
@@ -315,7 +348,12 @@ impl Worker {
                     }
                     writer
                         .as_mut()
-                        .context("見出しがありません")?
+                        .context(tr!(
+                            "見出しがありません",
+                            "Missing headers",
+                            "缺少表头",
+                            "머리글이 없습니다"
+                        ))?
                         .append_row(&params[..])?;
                     if !previewed {
                         if bytes <= 4 * 1024 * 1024 {
@@ -342,17 +380,42 @@ impl Worker {
             "csv" | "tsv" | "txt" if auto => crate::delimited::read_raw(path, opts, &mut emit),
             "xlsx" => crate::excel::read(path, opts, &mut emit),
             "csv" | "tsv" | "txt" => crate::delimited::read(path, opts, &mut emit),
-            _ => bail!("CSV・TSV・TXT（区切りテキスト）・XLSXファイルを選択してください"),
+            _ => bail!(tr!(
+                "CSV・TSV・TXT（区切りテキスト）・XLSXファイルを選択してください",
+                "Choose a CSV, TSV, delimited TXT or XLSX file",
+                "请选择 CSV、TSV、分隔文本 TXT 或 XLSX 文件",
+                "CSV, TSV, 구분 기호가 있는 TXT 또는 XLSX 파일을 선택하세요"
+            )),
         }?;
-        writer.context("空のファイルです")?.flush()?;
+        writer
+            .context(tr!(
+                "空のファイルです",
+                "The file is empty",
+                "文件为空",
+                "빈 파일입니다"
+            ))?
+            .flush()?;
         self.check()?;
         let after = fs::metadata(path)?;
         ensure!(
             before.len() == after.len() && before.modified()? == after.modified()?,
-            "読み込み中にファイルが変更されました。開き直してください"
+            tr!(
+                "読み込み中にファイルが変更されました。開き直してください",
+                "The file changed while loading. Open it again.",
+                "加载时文件已更改。请重新打开。",
+                "불러오는 중에 파일이 변경되었습니다. 다시 열어 주세요."
+            )
         );
         if let Some(d) = detector {
-            ensure!(t.total > 0, "データがありません");
+            ensure!(
+                t.total > 0,
+                tr!(
+                    "データがありません",
+                    "No data available",
+                    "没有数据",
+                    "데이터가 없습니다"
+                )
+            );
             // All includes the first record as well as any subsequent headings.
             first_shapes.resize(profiles.len(), (0, 0));
             t.scales = profiles
@@ -428,7 +491,28 @@ struct DecimalSum {
     units: i128,
     wide: Option<num_bigint::BigInt>,
 }
-const SUM_OVERFLOW: &str = "桁数超過";
+fn overflow_label() -> &'static str {
+    tr!("桁数超過", "Overflow", "位数超限", "자릿수 초과")
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Aggregate {
+    Sum,
+    Distinct,
+    Blank,
+    Invalid,
+}
+
+impl Aggregate {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Sum => tr!("合計", "Sum", "合计", "합계"),
+            Self::Distinct => tr!("種類", "Distinct", "唯一值数", "고유값 수"),
+            Self::Blank => Op::Empty.label(),
+            Self::Invalid => Op::Invalid.label(),
+        }
+    }
+}
 
 fn sum_overflow(error: &duckdb::Error) -> bool {
     error.to_string().contains("Overflow in HUGEINT addition")
@@ -475,11 +559,11 @@ impl DecimalSum {
             None => self.units,
             Some(big) => match i128::try_from(big) {
                 Ok(value) => value,
-                Err(_) => return SUM_OVERFLOW.into(),
+                Err(_) => return overflow_label().into(),
             },
         };
         if units.unsigned_abs() >= 10u128.pow(38) {
-            return SUM_OVERFLOW.into();
+            return overflow_label().into();
         }
         if scale == 0 {
             return units.to_string();
@@ -528,18 +612,18 @@ pub enum Op {
 impl Op {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Contains => "含む",
-            Self::Equal => "一致",
-            Self::NotEqual => "不一致",
-            Self::Prefix => "前方一致",
-            Self::Suffix => "後方一致",
-            Self::Less => "未満",
-            Self::Greater => "より大きい",
-            Self::AtLeast => "以上",
-            Self::AtMost => "以下",
-            Self::Empty => "空欄",
-            Self::Filled => "空欄以外",
-            Self::Invalid => "変換失敗",
+            Self::Contains => tr!("含む", "Contains", "包含", "포함"),
+            Self::Equal => tr!("一致", "Equals", "等于", "같음"),
+            Self::NotEqual => tr!("不一致", "Does not equal", "不等于", "같지 않음"),
+            Self::Prefix => tr!("前方一致", "Starts with", "开头是", "시작 문자"),
+            Self::Suffix => tr!("後方一致", "Ends with", "结尾是", "끝 문자"),
+            Self::Less => tr!("未満", "Less than", "小于", "미만"),
+            Self::Greater => tr!("より大きい", "Greater than", "大于", "초과"),
+            Self::AtLeast => tr!("以上", "At least", "大于等于", "이상"),
+            Self::AtMost => tr!("以下", "At most", "小于等于", "이하"),
+            Self::Empty => tr!("空欄", "Blank", "空白", "빈칸"),
+            Self::Filled => tr!("空欄以外", "Not blank", "非空白", "빈칸 아님"),
+            Self::Invalid => tr!("変換失敗", "Invalid", "转换失败", "변환 실패"),
         }
     }
 }
@@ -586,29 +670,63 @@ pub struct Page {
     pub summary: Vec<String>,
 }
 fn expr(t: &Table, i: usize, numeric: bool) -> Result<String> {
-    ensure!(i < t.scales.len(), "列を選択してください");
+    ensure!(
+        i < t.scales.len(),
+        tr!(
+            "列を選択してください",
+            "Select a column",
+            "请选择列",
+            "열을 선택하세요"
+        )
+    );
     if !numeric {
         return Ok(format!("nullif(c{i}, '')"));
     }
     let scale = t.scales[i];
     ensure!(
         scale <= 38,
-        "列 {} は38桁の精度に収まりません。文字列のまま確認してください",
-        i + 1
+        trf!(
+            "列 {} は38桁の精度に収まりません。文字列のまま確認してください",
+            "Column {} exceeds 38 digits of precision. Keep it as text.",
+            "第 {} 列超出 38 位精度。请按文本查看。",
+            "{}열은 38자리 정밀도를 초과합니다. 텍스트로 확인하세요.",
+            i + 1
+        )
     );
     Ok(format!(
         "CASE WHEN regexp_full_match(c{i}, '[+-]?[0-9]+([.][0-9]+)?') THEN TRY_CAST(c{i} AS DECIMAL(38,{scale})) END"
     ))
 }
 fn conditions(t: &Table, v: &View) -> Result<(String, Vec<String>)> {
-    ensure!(t.names.len() == v.cols.len(), "列数が変更されました");
+    ensure!(
+        t.names.len() == v.cols.len(),
+        tr!(
+            "列数が変更されました",
+            "The column count has changed",
+            "列数已更改",
+            "열 수가 변경되었습니다"
+        )
+    );
     let mut params = vec![];
     let mut terms = vec![];
     for (i, numeric, s) in &v.pinned {
         let x = expr(t, *i, *numeric)?;
         let val = if *numeric {
-            let (_, scale) = decimal_shape(s).context("比較キーの型を確認してください")?;
-            ensure!(scale <= 38, "比較キーが長すぎます");
+            let (_, scale) = decimal_shape(s).context(tr!(
+                "比較キーの型を確認してください",
+                "Check the comparison key type",
+                "请检查比较键的类型",
+                "비교 키의 형식을 확인하세요"
+            ))?;
+            ensure!(
+                scale <= 38,
+                tr!(
+                    "比較キーが長すぎます",
+                    "The comparison key is too long",
+                    "比较键过长",
+                    "비교 키가 너무 깁니다"
+                )
+            );
             format!("CAST(? AS DECIMAL(38,{scale}))")
         } else {
             "?".to_owned()
@@ -640,7 +758,15 @@ fn column_condition(t: &Table, i: usize, c: &Column, params: &mut Vec<String>) -
             Op::Filled => format!("nullif(c{i},'') IS NOT NULL"),
             Op::Invalid => format!("nullif(c{i},'') IS NOT NULL AND ({x}) IS NULL"),
             Op::Contains | Op::Prefix | Op::Suffix => {
-                ensure!(!c.numeric, "数字には一致または大小条件を使ってください");
+                ensure!(
+                    !c.numeric,
+                    tr!(
+                        "数字には一致または大小条件を使ってください",
+                        "Use equality or range filters for numbers",
+                        "请对数字使用相等或大小比较条件",
+                        "숫자에는 일치 또는 크기 비교 조건을 사용하세요"
+                    )
+                );
                 params.push(s.clone());
                 let f = match op {
                     Op::Contains => "contains",
@@ -659,8 +785,21 @@ fn column_condition(t: &Table, i: usize, c: &Column, params: &mut Vec<String>) -
                     _ => "<=",
                 };
                 let value = if c.numeric {
-                    let (w, scale) = decimal_shape(s).context("数字の条件を確認してください")?;
-                    ensure!(w + scale <= 38, "条件の数値が38桁を超えています");
+                    let (w, scale) = decimal_shape(s).context(tr!(
+                        "数字の条件を確認してください",
+                        "Check the numeric filter",
+                        "请检查数字筛选条件",
+                        "숫자 필터 조건을 확인하세요"
+                    ))?;
+                    ensure!(
+                        w + scale <= 38,
+                        tr!(
+                            "条件の数値が38桁を超えています",
+                            "The filter value exceeds 38 digits",
+                            "筛选值超过 38 位",
+                            "필터 값이 38자리를 초과합니다"
+                        )
+                    );
                     format!("CAST(? AS DECIMAL(38,{scale}))")
                 } else {
                     "?".into()
@@ -703,7 +842,15 @@ impl Worker {
             .iter()
             .map(|&(_, i)| expr(t, i, true))
             .collect::<Result<Vec<_>>>()?;
-        ensure!(!fields.is_empty(), "集計対象がありません");
+        ensure!(
+            !fields.is_empty(),
+            tr!(
+                "集計対象がありません",
+                "No columns to summarize",
+                "没有可汇总的列",
+                "집계할 열이 없습니다"
+            )
+        );
         let sql = format!("SELECT {} FROM {}{filter}", fields.join(","), t.id());
         let mut stmt = self.db.prepare(&sql)?;
         let mut totals = vec![None; sums.len()];
@@ -714,7 +861,12 @@ impl Worker {
                 let numbers = column
                     .as_any()
                     .downcast_ref::<Decimal128Array>()
-                    .context("合計の再計算には十進数の列が必要です")?;
+                    .context(tr!(
+                        "合計の再計算には十進数の列が必要です",
+                        "Recalculating the sum requires a decimal column",
+                        "重新计算合计需要十进制数值列",
+                        "합계를 다시 계산하려면 십진수 열이 필요합니다"
+                    ))?;
                 for units in numbers.iter().flatten() {
                     total
                         .get_or_insert_with(DecimalSum::default)
@@ -745,14 +897,18 @@ impl Worker {
             let cached = inferred.filter(|_| c.numeric && !filtered);
             if let Some(data) = cached {
                 if c.sum {
-                    summary[i] = format!("合計 {}", data.total);
+                    summary[i] = format!("{} {}", Aggregate::Sum.label(), data.total);
                 }
                 if !c.unique {
                     if data.blanks > 0 {
                         if c.sum {
                             summary[i].push('\n');
                         }
-                        summary[i].push_str(&format!("空欄 {}", data.blanks));
+                        summary[i].push_str(&format!(
+                            "{} {}",
+                            Aggregate::Blank.label(),
+                            data.blanks
+                        ));
                     }
                     continue;
                 }
@@ -762,21 +918,29 @@ impl Worker {
             }
             let x = expr(t, i, c.numeric)?;
             if c.sum && cached.is_none() {
-                ensure!(c.numeric, "合計には「数字とする」を指定してください");
+                ensure!(
+                    c.numeric,
+                    tr!(
+                        "合計には「数字とする」を指定してください",
+                        "Select “Treat as number” to calculate a sum",
+                        "请选中“视为数字”以计算合计",
+                        "합계를 계산하려면 ‘숫자로 처리’를 선택하세요"
+                    )
+                );
                 aggs.push(format!("cast(sum({x}) as varchar)"));
-                labels.push((i, "合計"));
+                labels.push((i, Aggregate::Sum));
             }
             if c.unique {
                 aggs.push(format!("cast(count(distinct {x}) as varchar)"));
-                labels.push((i, "種類"));
+                labels.push((i, Aggregate::Distinct));
             }
             aggs.push(format!(
                 "cast(count(*) filter (where nullif(c{i},'') is null) as varchar)"
             ));
-            labels.push((i, "空欄"));
+            labels.push((i, Aggregate::Blank));
             if c.numeric && inferred.is_none() {
                 aggs.push(format!("cast(count(*) filter (where nullif(c{i},'') is not null and ({x}) is null) as varchar)"));
-                labels.push((i, "変換失敗"));
+                labels.push((i, Aggregate::Invalid));
             }
         }
         let mut count = t.total;
@@ -795,8 +959,8 @@ impl Worker {
             let (matched, values) = match run(&aggs) {
                 Err(e) if sum_overflow(&e) => {
                     let mut sums = vec![];
-                    for (j, &(i, label)) in labels.iter().enumerate() {
-                        if label == "合計" {
+                    for (j, &(i, metric)) in labels.iter().enumerate() {
+                        if metric == Aggregate::Sum {
                             sums.push((j, i));
                             aggs[j + 1] = "NULL::VARCHAR".into();
                         }
@@ -808,24 +972,24 @@ impl Worker {
                 other => other?,
             };
             count = matched;
-            for ((i, label), value) in labels.into_iter().zip(values) {
+            for ((i, metric), value) in labels.into_iter().zip(values) {
                 let mut value = value.unwrap_or_else(|| "—".into());
-                if label == "合計"
+                if metric == Aggregate::Sum
                     && decimal_shape(&value).is_some_and(|(whole, _)| whole + t.scales[i] > 38)
                 {
-                    value = SUM_OVERFLOW.into();
+                    value = overflow_label().into();
                 }
-                if (label == "変換失敗" || label == "空欄") && value == "0" {
+                if matches!(metric, Aggregate::Invalid | Aggregate::Blank) && value == "0" {
                     continue;
                 }
                 let s = &mut summary[i];
-                if label == "変換失敗" && !s.is_empty() {
-                    s.insert_str(0, "参考値 ");
+                if metric == Aggregate::Invalid && !s.is_empty() {
+                    s.insert_str(0, tr!("参考値 ", "Partial ", "参考值 ", "참고값 "));
                 }
                 if !s.is_empty() {
                     s.push('\n');
                 }
-                s.push_str(&format!("{label} {value}"));
+                s.push_str(&format!("{} {value}", metric.label()));
             }
         }
         self.check()?;
@@ -865,11 +1029,14 @@ impl Worker {
         let (filter, params) = conditions(t, v)?;
         let val = expr(t, i, v.cols[i].numeric)?;
         let mut d = Table::new(self.retired.clone());
-        d.names = vec![t.names[i].clone(), "出現件数".into()];
+        d.names = vec![
+            t.names[i].clone(),
+            tr!("出現件数", "Occurrences", "出现次数", "출현 횟수").into(),
+        ];
         d.scales = vec![t.scales[i], 0];
         d.source = t.source.clone();
         d.max_payload = t.max_payload + 64;
-        d.format = "ユニーク値".into();
+        d.format = tr!("ユニーク値", "Distinct values", "唯一值", "고유값").into();
         let sql = format!(
             "CREATE TABLE {} AS SELECT n AS rid, n AS line, val::VARCHAR AS c0, freq::VARCHAR AS c1
      FROM (SELECT row_number() OVER(ORDER BY val) AS n, val, count(*) AS freq
@@ -929,14 +1096,27 @@ impl Worker {
                         } else if let Some(col) = a.as_any().downcast_ref::<StringViewArray>() {
                             Some(col.value(r).to_owned())
                         } else {
-                            bail!("出力できない列型です")
+                            bail!(tr!(
+                                "出力できない列型です",
+                                "Cannot export this column type",
+                                "无法导出此列类型",
+                                "이 열 형식은 내보낼 수 없습니다"
+                            ))
                         });
                     }
                     out(&row)?;
                     n += 1;
                 }
             }
-            ensure!(n == expected, "出力件数が一致しません");
+            ensure!(
+                n == expected,
+                tr!(
+                    "出力件数が一致しません",
+                    "The exported row count differs from the expected count",
+                    "导出行数与预期不符",
+                    "내보낸 행 수가 예상과 다릅니다"
+                )
+            );
             self.check()
         })
     }

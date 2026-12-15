@@ -1,7 +1,8 @@
 mod tables;
 use crate::headings::Headings;
+use crate::i18n::{self, Language, Languages};
 use crate::{ImportOptions, compare_ui::CompareUi, engine::*, grid::Grid, jobs::*, welcome};
-use eframe::egui::{self, Align, Button, Color32, ComboBox, Context, Key, Layout, RichText, Ui};
+use eframe::egui::{self, Button, Color32, ComboBox, Context, Key, RichText, Ui};
 use std::path::PathBuf;
 use tables::FileTables;
 
@@ -14,27 +15,73 @@ const GRAY: Color32 = Color32::from_rgb(104, 97, 122);
 fn primary(text: &str) -> Button<'_> {
     Button::new(RichText::new(text).color(Color32::WHITE).strong()).fill(PURPLE)
 }
-fn setup(ctx: &Context) {
+// Load a face for each script so the language menu and mixed-language
+// source data remain readable. Prefer the active locale for shared Han glyphs.
+fn setup_fonts(ctx: &Context) {
     let mut fonts = egui::FontDefinitions::default();
-    for path in [
-        "C:/Windows/Fonts/meiryo.ttc",
-        "C:/Windows/Fonts/YuGothM.ttc",
-        "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
-        "/System/Library/Fonts/ヒラギノ角ゴシック W4.ttc",
-        "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf",
-        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-    ] {
-        if let Ok(bytes) = std::fs::read(path) {
+    let mut scripts = [
+        (
+            Language::Ja,
+            "ja",
+            &[
+                "C:/Windows/Fonts/meiryo.ttc",
+                "C:/Windows/Fonts/YuGothM.ttc",
+                "C:/Windows/Fonts/msgothic.ttc",
+                "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
+                "/System/Library/Fonts/ヒラギノ角ゴシック W4.ttc",
+                "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf",
+            ][..],
+        ),
+        (
+            Language::Zh,
+            "zh",
+            &[
+                "C:/Windows/Fonts/msyh.ttc",
+                "C:/Windows/Fonts/simsun.ttc",
+                "/System/Library/Fonts/PingFang.ttc",
+                "/System/Library/Fonts/STHeiti Light.ttc",
+                "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+            ][..],
+        ),
+        (
+            Language::Ko,
+            "ko",
+            &[
+                "C:/Windows/Fonts/malgun.ttf",
+                "C:/Windows/Fonts/gulim.ttc",
+                "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+                "/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
+            ][..],
+        ),
+    ];
+    scripts.sort_by_key(|(lang, ..)| *lang != i18n::language());
+    for (_, key, paths) in scripts {
+        if let Some(bytes) = paths.iter().find_map(|path| std::fs::read(path).ok()) {
             fonts
                 .font_data
-                .insert("jp".into(), egui::FontData::from_owned(bytes).into());
+                .insert(key.into(), egui::FontData::from_owned(bytes).into());
             for names in fonts.families.values_mut() {
-                names.push("jp".into());
+                names.push(key.into());
             }
-            break;
+        }
+    }
+    if let Ok(bytes) = std::fs::read("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc") {
+        let mut data = egui::FontData::from_owned(bytes);
+        data.index = match i18n::language() {
+            Language::Zh => 2,
+            Language::Ko => 1,
+            _ => 0,
+        };
+        fonts.font_data.insert("cjk".into(), data.into());
+        for names in fonts.families.values_mut() {
+            names.insert(1, "cjk".into());
         }
     }
     ctx.set_fonts(fonts);
+}
+
+fn setup(ctx: &Context) {
+    setup_fonts(ctx);
     let mut s = (*ctx.style()).clone();
     s.visuals = egui::Visuals::light();
     s.visuals.panel_fill = Color32::WHITE;
@@ -148,11 +195,21 @@ impl Tab {
             };
         }
         self.status = match task {
-            Task::Import(..) => "読み込み待ち",
-            Task::Save(..) => "出力中",
-            Task::Compare(..) => "比較中",
-            Task::Unique(..) => "値を集計中",
-            _ => "計算中",
+            Task::Import(..) => tr!(
+                "読み込み待ち",
+                "Waiting to import",
+                "等待读取",
+                "가져오기 대기 중"
+            ),
+            Task::Save(..) => tr!("出力中", "Exporting", "正在导出", "내보내는 중"),
+            Task::Compare(..) => tr!("比較中", "Comparing", "正在比较", "비교 중"),
+            Task::Unique(..) => tr!(
+                "値を集計中",
+                "Counting values",
+                "正在统计各值",
+                "값 집계 중"
+            ),
+            _ => tr!("計算中", "Calculating", "正在计算", "계산 중"),
         }
         .into();
         self.error.clear();
@@ -171,9 +228,22 @@ impl Tab {
                 self.fmt = fmt;
                 self.preview = names;
                 self.page.rows = rows;
-                self.status = "プレビュー · 全件数未確定".into();
+                self.status = tr!(
+                    "プレビュー · 全件数未確定",
+                    "Preview · Total pending",
+                    "预览 · 总行数尚未确定",
+                    "미리 보기 · 전체 행 수 미확정"
+                )
+                .into();
             }
-            Notice::Progress(n) => self.status = format!("取り込み中 · {n} 行"),
+            Notice::Progress(n) => {
+                self.status = trf!(
+                    "取り込み中 · {n} 行",
+                    "Importing · Rows: {n}",
+                    "正在导入 · {n} 行",
+                    "가져오는 중 · {n}행"
+                )
+            }
         });
         if let Some(result) = outcome {
             let cancelled = job.cancelled();
@@ -190,8 +260,23 @@ impl Tab {
                     self.page = page;
                     self.edit_col = usize::MAX;
                 }
-                Ok(Outcome::Saved(n)) => self.status = format!("{n} 行を出力しました"),
-                _ if cancelled => self.status = "処理を中止しました".into(),
+                Ok(Outcome::Saved(n)) => {
+                    self.status = trf!(
+                        "{n} 行を出力しました",
+                        "Rows exported: {n}",
+                        "已导出 {n} 行",
+                        "{n}행을 내보냈습니다"
+                    )
+                }
+                _ if cancelled => {
+                    self.status = tr!(
+                        "処理を中止しました",
+                        "Operation stopped",
+                        "操作已停止",
+                        "작업을 중지했습니다"
+                    )
+                    .into()
+                }
                 Err(e) => {
                     self.error = format!("{e:#}");
                     if self.current.is_none() && self.path.is_some() {
@@ -216,7 +301,7 @@ impl Tab {
                 .and_then(|p| p.extension())
                 .is_some_and(|e| e.eq_ignore_ascii_case("xlsx"))
             {
-                ui.label("シート");
+                ui.label(tr!("シート", "Sheet", "工作表", "시트"));
                 let sheet = self
                     .opts
                     .sheet
@@ -232,9 +317,9 @@ impl Tab {
                     });
             } else {
                 ComboBox::from_id_salt("encoding")
-                    .width(105.)
+                    .width(135.)
                     .selected_text(if self.opts.encoding.is_empty() {
-                        "文字コード自動"
+                        tr!("文字コード自動", "Auto encoding", "自动检测编码", "인코딩 자동 감지")
                     } else {
                         &self.opts.encoding
                     })
@@ -243,18 +328,19 @@ impl Tab {
                             ui.selectable_value(
                                 &mut self.opts.encoding,
                                 e.into(),
-                                if e.is_empty() { "自動" } else { e },
+                                if e.is_empty() { tr!("自動", "Auto", "自动", "자동") } else { e },
                             );
                         }
                     });
                 let delimiters = [
-                    (None, "区切り自動"),
-                    (Some(','), "カンマ"),
-                    (Some('\t'), "タブ"),
-                    (Some(';'), "セミコロン"),
-                    (Some('|'), "縦棒"),
+                    (None, tr!("区切り自動", "Auto delimiter", "自动检测分隔符", "구분 기호 자동 감지")),
+                    (Some(','), tr!("カンマ", "Comma", "逗号", "쉼표")),
+                    (Some('\t'), tr!("タブ", "Tab", "制表符", "탭")),
+                    (Some(';'), tr!("セミコロン", "Semicolon", "分号", "세미콜론")),
+                    (Some('|'), tr!("縦棒", "Vertical bar", "竖线", "세로 막대")),
                 ];
                 ComboBox::from_id_salt("delimiter")
+                    .width(155.)
                     .selected_text(
                         delimiters
                             .iter()
@@ -270,9 +356,9 @@ impl Tab {
             }
             let mut auto = !self.opts.strict && self.opts.header == Some(1);
             if ui
-                .checkbox(&mut auto, "表を自動判定")
+                .checkbox(&mut auto, tr!("表を自動判定", "Detect tables", "自动检测表格", "표 자동 감지"))
                 .on_hover_text(
-                    "オフで単一表として読み込みます。区切りテキストは列数を厳密に確認します",
+                    tr!("オフで単一表として読み込みます。区切りテキストは列数を厳密に確認します", "Turn off to read a single table and strictly check column counts in delimited files.", "关闭后按单个表格读取，并严格检查分隔文本的列数。", "끄면 하나의 표로 읽고 구분된 텍스트의 열 수를 엄격하게 검사합니다."),
                 )
                 .changed()
             {
@@ -283,14 +369,19 @@ impl Tab {
             }
             if !auto {
                 let mut header = self.opts.header.is_some();
-                if ui.checkbox(&mut header, "見出しあり").changed() {
+                if ui.checkbox(&mut header, tr!("見出しあり", "Has headers", "有标题行", "머리글 있음")).changed() {
                     self.opts.header = header.then_some(1);
                 }
                 if let Some(h) = &mut self.opts.header {
-                    ui.add(egui::DragValue::new(h).range(1..=1_048_576).suffix(" 行目"));
+                    ui.add(
+                        egui::DragValue::new(h)
+                            .range(1..=1_048_576)
+                            .prefix(tr!("", "Row ", "第 ", ""))
+                            .suffix(tr!(" 行目", "", " 行", "번째 행")),
+                    );
                 }
             }
-            reload = ui.add(primary("新しいタブで開く")).clicked();
+            reload = ui.add(primary(tr!("新しいタブで開く", "Open in a new tab", "在新标签页中打开", "새 탭에서 열기"))).clicked();
         });
         reload
     }
@@ -336,7 +427,7 @@ fn filter_term(ui: &mut Ui, term: &mut String) -> bool {
     });
     let mut edit = egui::TextEdit::singleline(term)
         .id(id)
-        .hint_text("絞り込み条件")
+        .hint_text(tr!("絞り込み条件", "Filter value", "筛选条件", "필터 조건"))
         .desired_width(180.);
     if ignore_enter {
         edit = edit.return_key(None);
@@ -372,7 +463,7 @@ fn filter_scope(s: &Snapshot) -> String {
         terms.push(format!("{} = {}", s.table.names[*i], val));
     }
     if terms.is_empty() {
-        "全件".into()
+        tr!("全件", "All rows", "全部行", "전체 행").into()
     } else {
         terms.join(" AND ")
     }
@@ -438,40 +529,89 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
     let mut change = false;
     ui.horizontal_wrapped(|ui| {
         let position = Headings::from(&s.table).position(i);
-        ui.label(RichText::new(format!("列 {position}")).color(GRAY));
+        ui.label(
+            RichText::new(trf!(
+                "列 {position}",
+                "Column {position}",
+                "列 {position}",
+                "열 {position}"
+            ))
+            .color(GRAY),
+        );
         ui.add(
             egui::Label::new(RichText::new(&s.table.names[i]).strong().color(PURPLE)).truncate(),
         )
         .on_hover_text(&s.table.names[i]);
         let c = &mut v.cols[i];
         let mut numeric = c.numeric;
-        if ui.checkbox(&mut numeric, "数字とする").changed() {
+        if ui
+            .checkbox(
+                &mut numeric,
+                tr!("数字とする", "Treat as number", "视为数字", "숫자로 처리"),
+            )
+            .changed()
+        {
             c.set_numeric(numeric);
             change = true;
         }
         ui.separator();
         if ui
-            .add_enabled(c.numeric, egui::Checkbox::new(&mut c.sum, "合計"))
-            .on_hover_text("数字として扱う列を集計")
+            .add_enabled(
+                c.numeric,
+                egui::Checkbox::new(&mut c.sum, tr!("合計", "Sum", "合计", "합계")),
+            )
+            .on_hover_text(tr!(
+                "数字として扱う列を集計",
+                "Sum this numeric column",
+                "计算该数字列的总和",
+                "숫자 열의 합계를 계산합니다"
+            ))
             .changed()
         {
             change = true;
         }
-        if ui.checkbox(&mut c.unique, "ユニーク件数").changed() {
+        if ui
+            .checkbox(
+                &mut c.unique,
+                tr!("ユニーク件数", "Distinct count", "唯一值数", "고유값 수"),
+            )
+            .changed()
+        {
             change = true;
         }
-        if ui.button("値の一覧").clicked() {
+        if ui
+            .button(tr!("値の一覧", "List values", "值列表", "값 목록"))
+            .clicked()
+        {
             a = Some(Action::New(
-                format!("一覧 · {}", s.table.names[i]),
+                trf!(
+                    "一覧 · {}",
+                    "Values · {}",
+                    "值列表 · {}",
+                    "값 목록 · {}",
+                    s.table.names[i]
+                ),
                 Box::new(Task::Unique(s.clone(), i)),
-                vec![("該当行".into(), s.clone(), vec![(i, c.numeric)])],
+                vec![(
+                    tr!("該当行", "Matching rows", "匹配行", "일치하는 행").into(),
+                    s.clone(),
+                    vec![(i, c.numeric)],
+                )],
             ));
         }
         ui.separator();
-        for (desc, label) in [(false, "昇順"), (true, "降順")] {
+        for (desc, label) in [
+            (false, tr!("昇順", "Ascending", "升序", "오름차순")),
+            (true, tr!("降順", "Descending", "降序", "내림차순")),
+        ] {
             if ui
                 .selectable_label(v.order.contains(&(i, desc)), label)
-                .on_hover_text("Shift を押しながら追加で複数列順")
+                .on_hover_text(tr!(
+                    "Shift を押しながら追加で複数列順",
+                    "Hold Shift to add a column to the sort order",
+                    "按住 Shift 添加排序列",
+                    "Shift 키를 누른 채 정렬할 열을 추가합니다"
+                ))
                 .clicked()
             {
                 if !ui.input(|i| i.modifiers.shift) {
@@ -482,11 +622,23 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
                 change = true;
             }
         }
-        if !v.order.is_empty() && ui.button("元の順序").clicked() {
+        if !v.order.is_empty()
+            && ui
+                .button(tr!("元の順序", "Original order", "原始顺序", "원래 순서"))
+                .clicked()
+        {
             v.order.clear();
             change = true;
         }
-        if ui.button("表示中の表を複製").clicked() {
+        if ui
+            .button(tr!(
+                "表示中の表を複製",
+                "Duplicate table",
+                "复制当前表格",
+                "표 복제"
+            ))
+            .clicked()
+        {
             a = Some(Action::Duplicate);
         }
     });
@@ -494,7 +646,7 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
     ui.horizontal_wrapped(|ui| {
         let c = &mut v.cols[i];
         ComboBox::from_id_salt("filter")
-            .width(106.)
+            .width(135.)
             .selected_text(tab.op.label())
             .show_ui(ui, |ui| {
                 let mut ops = vec![Op::Equal, Op::NotEqual, Op::Empty, Op::Filled];
@@ -512,15 +664,15 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
         let value = if needs_value { tab.term.as_str() } else { "" };
         let valid = !needs_value || !value.is_empty();
         let first = c.filters.is_empty();
-        let label = if first { "適用" } else { "置き換え" };
+        let label = if first { tr!("適用", "Apply", "应用", "적용") } else { tr!("置き換え", "Replace", "替换", "바꾸기") };
         let apply = ui.add_enabled(valid, primary(label))
-            .on_hover_text("選択中の列の条件をこの条件だけにします（Enter）")
+            .on_hover_text(tr!("選択中の列の条件をこの条件だけにします（Enter）", "Replace all filters on this column with this condition (Enter)", "用此条件替换当前列的所有筛选条件 (Enter)", "선택한 열의 모든 조건을 이 조건으로 바꿉니다 (Enter)"))
             .clicked();
         let duplicate = c.filters.iter().any(|(op, s)| *op == tab.op && s == value);
         let append = !first && ui
-            .add_enabled(valid && !duplicate, Button::new("ORで追加"))
-            .on_hover_text("同じ列ではいずれかの条件に合う行を表示し、別の列の条件とは AND で組み合わせます")
-            .on_disabled_hover_text("新しい条件を入力してください")
+            .add_enabled(valid && !duplicate, Button::new(tr!("ORで追加", "Add with OR", "以 OR 添加", "OR로 추가")))
+            .on_hover_text(tr!("同じ列ではいずれかの条件に合う行を表示し、別の列の条件とは AND で組み合わせます", "Match any condition in this column (OR) and all filtered columns (AND).", "同一列满足任一条件即可 (OR)，不同列需同时满足 (AND)。", "같은 열에서는 하나 이상의 조건을 충족하고(OR) 열 간에는 모든 조건을 충족해야 합니다(AND)."))
+            .on_disabled_hover_text(tr!("新しい条件を入力してください", "Enter a new condition", "请输入新条件", "새 조건을 입력하세요"))
             .clicked();
         if append {
             c.filters.push((tab.op, value.to_owned()));
@@ -529,7 +681,7 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
             c.filters = vec![(tab.op, value.to_owned())];
             change = true;
         }
-        if has_filters && ui.button("列条件を解除").clicked() {
+        if has_filters && ui.button(tr!("列条件を解除", "Clear column filters", "清除列筛选", "열 필터 지우기")).clicked() {
             for col in &mut v.cols {
                 col.filters.clear();
             }
@@ -541,7 +693,12 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
     }
     if !tab.origins.is_empty() {
         ui.horizontal_wrapped(|ui| {
-            ui.label("行を選択して元データを表示");
+            ui.label(tr!(
+                "行を選択して元データを表示",
+                "Select a row to see its source data",
+                "选择一行以查看原始数据",
+                "행을 선택하여 원본 데이터 보기"
+            ));
             let row = tab.grid.cursor().and_then(|(r, _)| tab.page.rows.get(r));
             for (pos, (label, source, keys)) in tab.origins.iter().enumerate() {
                 let present = row
@@ -555,7 +712,12 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
                         }
                     }
                     a = Some(Action::New(
-                        format!("明細 · {label}"),
+                        trf!(
+                            "明細 · {label}",
+                            "Details · {label}",
+                            "明细 · {label}",
+                            "상세 · {label}"
+                        ),
                         Box::new(Task::Query(snapshot)),
                         vec![],
                     ));
@@ -564,7 +726,15 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
         });
     }
     if !s.view.pinned.is_empty() {
-        ui.label(RichText::new("選択したグループの明細").color(PURPLE));
+        ui.label(
+            RichText::new(tr!(
+                "選択したグループの明細",
+                "Selected group details",
+                "所选组的明细",
+                "선택한 그룹의 상세 내역"
+            ))
+            .color(PURPLE),
+        );
     }
     if change {
         v.page = 0;
@@ -579,41 +749,91 @@ fn pager(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
     let pages = (tab.page.count as usize).div_ceil(v.size).max(1);
     ui.horizontal_wrapped(|ui| {
         ui.label(
-            RichText::new(format!("{} 件 / 全 {} 件", tab.page.count, s.table.total))
-                .strong()
-                .color(PURPLE),
+            RichText::new(trf!(
+                "{} 件 / 全 {} 件",
+                "{} of {} rows",
+                "{} 行 / 共 {} 行",
+                "{}행 / 전체 {}행",
+                tab.page.count,
+                s.table.total
+            ))
+            .strong()
+            .color(PURPLE),
         );
         ui.separator();
-        ui.label(format!("{} 列", s.table.names.len()));
+        ui.label(trf!(
+            "{} 列",
+            "Columns: {}",
+            "{} 列",
+            "{}열",
+            s.table.names.len()
+        ));
         if s.table.page_limit() < 1000 {
-            ui.label("大きな行のため表示件数を制限");
+            ui.label(tr!(
+                "大きな行のため表示件数を制限",
+                "Page size limited due to large rows",
+                "单行数据过大，已限制每页行数",
+                "행 크기가 커서 표시 행 수를 제한합니다"
+            ));
         }
         ui.label(if s.view.filtered() {
-            "抽出した全行"
+            tr!(
+                "抽出した全行",
+                "All matching rows",
+                "所有匹配行",
+                "일치하는 모든 행"
+            )
         } else {
-            "全件"
+            tr!("全件", "All rows", "全部行", "전체 행")
         });
         ui.separator();
-        if ui.add_enabled(next > 1, Button::new("先頭")).clicked() {
+        if ui
+            .add_enabled(next > 1, Button::new(tr!("先頭", "First", "首页", "처음")))
+            .clicked()
+        {
             next = 1;
         }
-        if ui.add_enabled(next > 1, Button::new("前")).clicked() {
+        if ui
+            .add_enabled(
+                next > 1,
+                Button::new(tr!("前", "Previous", "上一页", "이전")),
+            )
+            .clicked()
+        {
             next -= 1;
         }
         ui.add(egui::DragValue::new(&mut tab.jump).range(1..=pages));
         ui.label(format!("/ {pages}"));
-        if ui.button("移動").clicked() {
+        if ui.button(tr!("移動", "Go", "跳转", "이동")).clicked() {
             next = tab.jump;
         }
-        if ui.add_enabled(next < pages, Button::new("次")).clicked() {
+        if ui
+            .add_enabled(
+                next < pages,
+                Button::new(tr!("次", "Next", "下一页", "다음")),
+            )
+            .clicked()
+        {
             next += 1;
         }
-        if ui.add_enabled(next < pages, Button::new("末尾")).clicked() {
+        if ui
+            .add_enabled(
+                next < pages,
+                Button::new(tr!("末尾", "Last", "末页", "마지막")),
+            )
+            .clicked()
+        {
             next = pages;
         }
         ComboBox::from_id_salt("page_size")
-            .width(95.)
-            .selected_text(format!("{} 行/頁", v.size))
+            .width(122.)
+            .selected_text(trf!(
+                "{} 行/頁",
+                "{} rows/page",
+                "{} 行/页",
+                "페이지당 {}행",
+                v.size
+            ))
             .show_ui(ui, |ui| {
                 let max = s.table.page_limit();
                 for n in [1, 10, 100, 500, 1000, 5000]
@@ -632,6 +852,7 @@ fn pager(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
     (v.page != s.view.page || v.size != s.view.size).then_some(Action::Change(v))
 }
 pub struct App {
+    languages: Languages,
     updates: update_ui::Updates,
     artwork: Option<egui::TextureHandle>,
     tabs: Vec<Tab>,
@@ -647,9 +868,10 @@ pub struct App {
     open_by_path: bool,
 }
 impl App {
-    pub fn new(ctx: &Context, queue: Queue, files: Vec<PathBuf>) -> Self {
+    pub fn new(ctx: &Context, queue: Queue, files: Vec<PathBuf>, languages: Languages) -> Self {
         setup(ctx);
         let mut app = Self {
+            languages,
             updates: update_ui::Updates::new(ctx),
             artwork: None,
             tabs: vec![],
@@ -697,7 +919,10 @@ impl App {
     }
     fn open_picker(&mut self, ctx: &Context) {
         if let Some(paths) = rfd::FileDialog::new()
-            .add_filter("テーブル", &["csv", "tsv", "txt", "xlsx"])
+            .add_filter(
+                tr!("テーブル", "Tables", "表格", "표"),
+                &["csv", "tsv", "txt", "xlsx"],
+            )
             .pick_files()
         {
             for path in paths {
@@ -710,15 +935,23 @@ impl App {
     fn dialogs(&mut self, ctx: &Context) {
         if self.open_by_path {
             let mut path = None;
-            egui::Window::new("パスから開く")
-                .open(&mut self.open_by_path)
-                .resizable(false)
-                .show(ctx, |ui| {
-                    ui.add(egui::TextEdit::singleline(&mut self.path_edit).desired_width(440.));
-                    if ui.add(primary("開く")).clicked() {
-                        path = Some(PathBuf::from(self.path_edit.trim()));
-                    }
-                });
+            egui::Window::new(tr!(
+                "パスから開く",
+                "Open by path",
+                "从路径打开",
+                "경로로 열기"
+            ))
+            .open(&mut self.open_by_path)
+            .resizable(false)
+            .show(ctx, |ui| {
+                ui.add(egui::TextEdit::singleline(&mut self.path_edit).desired_width(440.));
+                if ui
+                    .add(primary(tr!("開く", "Open", "打开", "열기")))
+                    .clicked()
+                {
+                    path = Some(PathBuf::from(self.path_edit.trim()));
+                }
+            });
             if let Some(path) = path {
                 self.open(ctx, path, ImportOptions::default());
                 self.open_by_path = false;
@@ -741,7 +974,12 @@ impl App {
                     let scope = filter_scope(s);
                     (
                         *id,
-                        format!("{label}  {count}件  {scope}"),
+                        trf!(
+                            "{label}  {count}件  {scope}",
+                            "{label}  {count} rows  {scope}",
+                            "{label}  {count} 行  {scope}",
+                            "{label}  {count}행  {scope}"
+                        ),
                         s.table.names.clone(),
                     )
                 })
@@ -757,19 +995,19 @@ impl App {
                 let b = r.2.clone();
                 let origins = vec![
                     (
-                        format!("左 · {}", l.1),
+                        trf!("左 · {}", "Left · {}", "左 · {}", "왼쪽 · {}", l.1),
                         a.clone(),
                         keys.iter().map(|m| (m.left, m.numeric)).collect(),
                     ),
                     (
-                        format!("右 · {}", r.1),
+                        trf!("右 · {}", "Right · {}", "右 · {}", "오른쪽 · {}", r.1),
                         b.clone(),
                         keys.iter().map(|m| (m.right, m.numeric)).collect(),
                     ),
                 ];
                 self.create(
                     ctx,
-                    "集計比較".into(),
+                    tr!("集計比較", "Comparison", "汇总比较", "집계 비교").into(),
                     Task::Compare(Box::new(a), Box::new(b), keys, metrics),
                     origins,
                 );
@@ -788,24 +1026,67 @@ impl App {
             let mut save = None;
             let scope = t.scope_label();
             egui::Modal::new("export".into()).show(ctx, |ui| {
-                ui.heading("抽出結果を出力");
-                ui.label(format!(
+                ui.heading(tr!(
+                    "抽出結果を出力",
+                    "Export matching rows",
+                    "导出匹配行",
+                    "일치하는 행 내보내기"
+                ));
+                ui.label(trf!(
                     "{}    {} 件  /  {} 列",
+                    "{}    {} rows  /  {} columns",
+                    "{}    {} 行  /  {} 列",
+                    "{}    {}행  /  {}열",
                     scope,
                     t.page.count,
                     snapshot.table.names.len()
                 ));
-                ui.label("現在の順序で全ページを出力します。元の表記を保持します。");
-                ui.label("表計算ソフトで開くと数字や数式として解釈される場合があります。");
-                ui.checkbox(&mut self.header, "見出しを含める");
-                ui.checkbox(&mut self.bom, "UTF-8 BOM 付き");
+                ui.label(tr!(
+                    "現在の順序で全ページを出力します。元の表記を保持します。",
+                    "Export all pages in the current order, preserving the original text.",
+                    "按当前顺序导出所有页面，保留原始文本。",
+                    "원본 표기를 유지하고 현재 순서대로 모든 페이지를 내보냅니다."
+                ));
+                ui.label(tr!(
+                    "表計算ソフトで開くと数字や数式として解釈される場合があります。",
+                    "Spreadsheet apps may interpret text as numbers or formulas.",
+                    "电子表格软件可能会将文本识别为数字或公式。",
+                    "스프레드시트에서 열면 숫자나 수식으로 해석될 수 있습니다."
+                ));
+                ui.checkbox(
+                    &mut self.header,
+                    tr!(
+                        "見出しを含める",
+                        "Include headers",
+                        "包含标题行",
+                        "머리글 포함"
+                    ),
+                );
+                ui.checkbox(
+                    &mut self.bom,
+                    tr!(
+                        "UTF-8 BOM 付き",
+                        "Add UTF-8 BOM",
+                        "添加 UTF-8 BOM",
+                        "UTF-8 BOM 추가"
+                    ),
+                );
                 ui.horizontal(|ui| {
-                    if ui.button("キャンセル").clicked() {
+                    if ui
+                        .button(tr!("キャンセル", "Cancel", "取消", "취소"))
+                        .clicked()
+                    {
                         self.saving = false;
                     }
                     for ext in ["csv", "tsv"] {
                         if ui
-                            .add(primary(&format!("{} を保存", ext.to_uppercase())))
+                            .add(primary(&trf!(
+                                "{} を保存",
+                                "Save {}",
+                                "保存 {}",
+                                "{} 저장",
+                                ext.to_uppercase()
+                            )))
                             .clicked()
                             && let Some(path) = rfd::FileDialog::new()
                                 .add_filter(ext, &[ext])
@@ -823,9 +1104,17 @@ impl App {
                             };
                             if !p.exists()
                                 || rfd::MessageDialog::new()
-                                    .set_title("上書き確認")
-                                    .set_description(format!(
+                                    .set_title(tr!(
+                                        "上書き確認",
+                                        "Confirm overwrite",
+                                        "确认覆盖",
+                                        "덮어쓰기 확인"
+                                    ))
+                                    .set_description(trf!(
                                         "{} を置き換えますか？",
+                                        "Replace {}?",
+                                        "要替换 {} 吗？",
+                                        "{} 파일을 바꾸시겠습니까?",
                                         p.path().display()
                                     ))
                                     .set_buttons(rfd::MessageButtons::YesNo)
@@ -881,13 +1170,36 @@ impl eframe::App for App {
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("seere").size(28.).strong().color(PURPLE));
                 ui.add_space(18.);
-                picker |= ui.add(primary("ファイルを開く")).clicked();
-                if ui.button("パス指定").clicked() {
+                picker |= ui
+                    .add(primary(tr!(
+                        "ファイルを開く",
+                        "Open files",
+                        "打开文件",
+                        "파일 열기"
+                    )))
+                    .clicked();
+                if ui
+                    .button(tr!("パス指定", "Enter a path", "输入路径", "경로 입력"))
+                    .clicked()
+                {
                     self.open_by_path = true;
                 }
                 if ui
-                    .add_enabled(can_compare, Button::new("集計して比較"))
-                    .on_disabled_hover_text("読み込み済みの表が2つ必要です")
+                    .add_enabled(
+                        can_compare,
+                        Button::new(tr!(
+                            "集計して比較",
+                            "Compare totals",
+                            "汇总比较",
+                            "집계 비교"
+                        )),
+                    )
+                    .on_disabled_hover_text(tr!(
+                        "読み込み済みの表が2つ必要です",
+                        "Load two tables to compare them",
+                        "需要先加载两个表格",
+                        "비교하려면 표 두 개를 불러오세요"
+                    ))
                     .clicked()
                 {
                     self.comparing = true;
@@ -897,17 +1209,26 @@ impl eframe::App for App {
                         self.index().is_some_and(|i| {
                             self.tabs[i].current.is_some() && self.tabs[i].pending.is_none()
                         }),
-                        Button::new("出力"),
+                        Button::new(tr!("出力", "Export", "导出", "내보내기")),
                     )
                     .clicked()
                 {
                     self.saving = true;
                 }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    self.updates.header(ui);
-                    ui.label(RichText::new("読み取り専用").color(GRAY).size(12.));
-                });
+                ui.add_space((ui.available_rect_before_wrap().width() - 286.).max(0.));
+                ui.label(
+                    RichText::new(tr!("読み取り専用", "Read-only", "只读", "읽기 전용"))
+                        .color(GRAY)
+                        .size(12.),
+                );
+                self.languages.menu(ui);
+                self.updates.header(ui);
             });
+            if self.languages.apply(self.tabs.is_empty()) {
+                setup_fonts(ctx);
+                ctx.request_repaint();
+            }
+            self.languages.notice(ui);
             ui.add_space(4.);
             if !self.tabs.is_empty() {
                 egui::ScrollArea::horizontal()
@@ -982,14 +1303,29 @@ impl eframe::App for App {
                 ui.push_id(key, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         if t.path.is_some()
-                            && ui.add_enabled(ready, Button::new("読込設定")).clicked()
+                            && ui
+                                .add_enabled(
+                                    ready,
+                                    Button::new(tr!(
+                                        "読込設定",
+                                        "Import settings",
+                                        "导入设置",
+                                        "가져오기 설정"
+                                    )),
+                                )
+                                .clicked()
                         {
                             t.settings = !t.settings;
                         }
                         if t.sheets.len() > 1 {
                             ui.add_enabled_ui(ready, |ui| {
                                 ComboBox::from_id_salt("current_sheet")
-                                    .selected_text(t.sheet.as_deref().unwrap_or("シート"))
+                                    .selected_text(t.sheet.as_deref().unwrap_or(tr!(
+                                        "シート",
+                                        "Sheet",
+                                        "工作表",
+                                        "시트"
+                                    )))
                                     .show_ui(ui, |ui| {
                                         for name in &t.sheets {
                                             let active = t.sheet.as_ref() == Some(name);
@@ -1012,18 +1348,24 @@ impl eframe::App for App {
                         if let Some(job) = &t.pending {
                             ui.spinner();
                             if ui
-                                .add_enabled(!job.cancelled(), Button::new("中止"))
+                                .add_enabled(
+                                    !job.cancelled(),
+                                    Button::new(tr!("中止", "Stop", "停止", "중지")),
+                                )
                                 .clicked()
                             {
                                 job.cancel();
-                                t.status = "中止中".into();
+                                t.status = tr!("中止中", "Stopping", "正在停止", "중지 중").into();
                             }
                         }
                     });
                     if !t.error.is_empty() {
                         ui.horizontal_wrapped(|ui| {
                             ui.colored_label(Color32::from_rgb(160, 45, 63), &t.error);
-                            if ui.small_button("閉じる").clicked() {
+                            if ui
+                                .small_button(tr!("閉じる", "Close", "关闭", "닫기"))
+                                .clicked()
+                            {
                                 t.error.clear();
                             }
                         });
@@ -1256,7 +1598,11 @@ mod tests {
     }
 
     // Exercise the same drop, background job and grid rendering path as the desktop app.
-    fn check_tab_text(path: PathBuf, expected_sum: Option<&str>) -> anyhow::Result<Vec<usize>> {
+    fn check_tab_text(
+        path: PathBuf,
+        lang: Language,
+        expected_sum: Option<&str>,
+    ) -> anyhow::Result<Vec<usize>> {
         use eframe::App as _;
         use std::time::{Duration, Instant};
         let mut expected = csv::ReaderBuilder::new()
@@ -1264,7 +1610,7 @@ mod tests {
             .from_path(&path)?;
         let names = expected.headers()?.clone();
         let ctx = Context::default();
-        let mut app = App::new(&ctx, Queue::start()?, vec![]);
+        let mut app = App::new(&ctx, Queue::start()?, vec![], Languages::new(None, lang));
         let mut frame = eframe::Frame::_new_kittest();
         let mut input = egui::RawInput {
             dropped_files: vec![egui::DroppedFile {
@@ -1316,6 +1662,15 @@ mod tests {
             })
         };
         assert!(rendered(first));
+        let (open, apply, export) = match lang {
+            Language::Ja => ("ファイルを開く", "適用", "出力"),
+            Language::En => ("Open files", "Apply", "Export"),
+            Language::Zh => ("打开文件", "应用", "导出"),
+            Language::Ko => ("파일 열기", "적용", "내보내기"),
+        };
+        for label in ["Language", open, apply, export] {
+            assert!(rendered(label), "missing {label}");
+        }
         assert!(snapshot.view.cols.iter().all(|c| c.sum == c.numeric));
         if let Some(sum) = expected_sum {
             assert!(rendered(sum));
@@ -1344,7 +1699,14 @@ mod tests {
             // Tabs and commas are equally consistent. TXT should prefer tabs.
             "id\tname,code\tmemo\tamount\r\n00123\tA,B\t\t10\r\n00002\tC,D\t\"x\ty\"\t0.5\r\n",
         )?;
-        assert_eq!(check_tab_text(path, Some("合計 10.5"))?, [4]);
+        for (lang, sum) in [
+            (Language::Ja, "合計 10.5"),
+            (Language::En, "Sum 10.5"),
+            (Language::Zh, "合计 10.5"),
+            (Language::Ko, "합계 10.5"),
+        ] {
+            assert_eq!(check_tab_text(path.clone(), lang, Some(sum))?, [4]);
+        }
         Ok(())
     }
 
@@ -1352,7 +1714,7 @@ mod tests {
     #[ignore = "Set SEERE_TEST_TSV to a small UTF-8 tab-delimited table with at most one page"]
     fn local_tab_text() -> anyhow::Result<()> {
         if let Some(path) = std::env::var_os("SEERE_TEST_TSV") {
-            check_tab_text(path.into(), None)?;
+            check_tab_text(path.into(), Language::Ja, None)?;
         } else {
             eprintln!("SEERE_TEST_TSV not set, skipping local table check");
         }
