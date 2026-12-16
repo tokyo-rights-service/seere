@@ -40,6 +40,16 @@ try {
   page.on("response", res => {
     if (res.status() >= 400) errors.push(res.url());
   });
+  async function checkFavicon() {
+    const icon = page.locator('head link[rel~="icon"]');
+    const href = await icon.evaluate(link => link.href);
+    assert.equal(href, new URL("favicon.ico", page.url()).href);
+    await page.evaluate(async url => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+    }, href);
+  }
   async function checkWidths() {
     for (const width of [320, 390, 768, 928, 960, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -57,6 +67,7 @@ try {
     const home = (lang === "ja" ? "index" : lang) + ".html";
     const path = lang === "ja" ? "" : lang;
     await page.goto(live ? origin + "/" + path : pathToFileURL("site/" + home).href);
+    await checkFavicon();
     await checkWidths();
     await checkCopy(".intro strong", intro);
     await checkCopy(".hero .languages", languages);
@@ -85,6 +96,7 @@ try {
     assert.ok(await page.locator('.hero a[href="https://github.com/tokyo-rights-service/seere"]').isVisible());
     await page.locator('.hero a[href="' + guide(lang) + '.html"]').click();
     assert.equal(await page.locator("html").getAttribute("lang"), lang);
+    await checkFavicon();
     await checkCopy(".start", ["Language", ...languages]);
     await checkCopy("article", labels);
     assert.equal(await page.locator('link[rel=canonical]').getAttribute("href"), origin + "/" + guide(lang));
