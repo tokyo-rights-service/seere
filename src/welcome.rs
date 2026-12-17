@@ -18,6 +18,11 @@ pub fn load(ctx: &egui::Context) -> egui::TextureHandle {
 
 pub fn show(ui: &mut Ui, artwork: &egui::TextureHandle) -> bool {
     let rect = ui.available_rect_before_wrap();
+    let (ink, muted) = if ui.visuals().dark_mode {
+        (ui.visuals().strong_text_color(), ui.visuals().text_color())
+    } else {
+        (INK, MUTED)
+    };
     let hovering = ui.input(|i| !i.raw.hovered_files.is_empty());
     if hovering {
         ui.painter().rect_stroke(
@@ -57,13 +62,13 @@ pub fn show(ui: &mut Ui, artwork: &egui::TextureHandle) -> bool {
             })
             .size(title_size)
             .strong()
-            .color(INK),
+            .color(ink),
         );
         ui.add_space(8.);
         ui.label(
             RichText::new("CSV  /  TSV  /  TXT  /  XLSX")
                 .size(14.)
-                .color(MUTED),
+                .color(muted),
         );
         ui.add_space(space);
         let open = ui
@@ -88,7 +93,7 @@ pub fn show(ui: &mut Ui, artwork: &egui::TextureHandle) -> bool {
                 "읽기 전용  ·  이 기기에서 처리"
             ))
             .size(13.)
-            .color(MUTED),
+            .color(muted),
         );
         open
     })

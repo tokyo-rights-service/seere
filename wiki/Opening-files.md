@@ -1,6 +1,6 @@
 # Opening files
 
-Drag one or more files into the window, choose **Open files** or use **Enter a path**. Each file opens in a separate tab. During **Preview**, the row count and column types are still provisional. Wait for import to finish before using totals, comparison or export. Use **Stop** to cancel a running job.
+Drag one or more files into the window, choose **File → Open files** or use **File → Enter a path**. Each file opens in a separate tab. During **Preview**, the row count and column types are still provisional. Wait for import to finish before using totals, comparison or export. Use **Stop** to cancel a running job.
 
 ## Find the tables in a file
 

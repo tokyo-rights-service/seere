@@ -74,6 +74,7 @@ pub struct Table {
     pub format: String,
     pub sheets: Vec<String>,
     pub source: Vec<PathBuf>,
+    pub original: Option<crate::bridge::Source>,
 }
 
 #[derive(Clone, Debug)]
@@ -118,6 +119,7 @@ impl Table {
             format: String::new(),
             sheets: vec![],
             source: vec![],
+            original: None,
         }
     }
 }
@@ -191,11 +193,27 @@ impl Worker {
         &self,
         path: &Path,
         opts: &ImportOptions,
+        notify: impl FnMut(Notice),
+    ) -> Result<Table> {
+        self.read_table(path, opts, None, notify)
+    }
+
+    pub fn import_copy(&self, text: &str, opts: &ImportOptions) -> Result<Table> {
+        self.read_table(Path::new(""), opts, Some(text), |_| {})
+    }
+
+    fn read_table(
+        &self,
+        path: &Path,
+        opts: &ImportOptions,
+        copy: Option<&str>,
         mut notify: impl FnMut(Notice),
     ) -> Result<Table> {
-        let before = fs::metadata(path)?;
+        let before = copy.is_none().then(|| fs::metadata(path)).transpose()?;
         let mut t = Table::new(self.retired.clone());
-        t.source.push(path.canonicalize()?);
+        if copy.is_none() {
+            t.source.push(path.canonicalize()?);
+        }
         let mut writer = None;
         let mut sample: Vec<Row> = vec![];
         let mut bytes = 0;
@@ -375,11 +393,17 @@ impl Worker {
             }
             Ok(())
         };
+        let mut original = None;
         match ext.as_str() {
+            _ if copy.is_some() => crate::delimited::read_copy(copy.unwrap(), opts, &mut emit),
             "xlsx" if auto => crate::excel::read_raw(path, opts, &mut emit),
-            "csv" | "tsv" | "txt" if auto => crate::delimited::read_raw(path, opts, &mut emit),
+            "csv" | "tsv" | "txt" if auto => {
+                crate::delimited::read_raw(path, opts, &mut emit).map(|s| original = Some(s))
+            }
             "xlsx" => crate::excel::read(path, opts, &mut emit),
-            "csv" | "tsv" | "txt" => crate::delimited::read(path, opts, &mut emit),
+            "csv" | "tsv" | "txt" => {
+                crate::delimited::read(path, opts, &mut emit).map(|s| original = Some(s))
+            }
             _ => bail!(tr!(
                 "CSV・TSV・TXT（区切りテキスト）・XLSXファイルを選択してください",
                 "Choose a CSV, TSV, delimited TXT or XLSX file",
@@ -396,16 +420,24 @@ impl Worker {
             ))?
             .flush()?;
         self.check()?;
-        let after = fs::metadata(path)?;
-        ensure!(
-            before.len() == after.len() && before.modified()? == after.modified()?,
-            tr!(
-                "読み込み中にファイルが変更されました。開き直してください",
-                "The file changed while loading. Open it again.",
-                "加载时文件已更改。请重新打开。",
-                "불러오는 중에 파일이 변경되었습니다. 다시 열어 주세요."
-            )
-        );
+        if let Some(before) = before {
+            let after = fs::metadata(path)?;
+            ensure!(
+                before.len() == after.len()
+                    && before.modified()? == after.modified()?
+                    && path.canonicalize()? == t.source[0],
+                tr!(
+                    "読み込み中にファイルが変更されました。開き直してください",
+                    "The file changed while loading. Open it again.",
+                    "加载时文件已更改。请重新打开。",
+                    "불러오는 중에 파일이 변경되었습니다. 다시 열어 주세요."
+                )
+            );
+            if let Some(mut source) = original {
+                source.path.clone_from(&t.source[0]);
+                t.original = Some(source);
+            }
+        }
         if let Some(d) = detector {
             ensure!(
                 t.total > 0,
@@ -878,6 +910,23 @@ impl Worker {
             output[j] = total.map(|sum| sum.display(t.scales[i]));
         }
         Ok(())
+    }
+
+    // Rank by the very same predicate and stable sort as page(). Source
+    // record starts stay physical line numbers even inside a projection.
+    pub fn row_in_view(&self, t: &Table, v: &View, line: u64) -> Result<Option<u64>> {
+        if !v.filtered() && v.order.is_empty() {
+            return self.position(t, line).map(Some);
+        }
+        let (filter, params) = conditions(t, v)?;
+        let sql = format!(
+            "SELECT min(pos) FROM (SELECT line, row_number() OVER ({}) - 1 AS pos FROM {}{filter}) WHERE line = {line}",
+            order(t, v)?,
+            t.id()
+        );
+        Ok(self
+            .db
+            .query_row(&sql, params_from_iter(&params), |row| row.get(0))?)
     }
 
     pub fn page(&self, t: &Table, v: &View) -> Result<Page> {

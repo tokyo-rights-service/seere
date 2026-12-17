@@ -9,7 +9,7 @@ A selection larger than 16 MiB cannot be copied. Select a smaller range or expor
 ## Save all matching rows
 
 1. Activate the tab you want to save. This can be an imported table, a distinct-value list, a comparison or a detail tab.
-2. Check the filters and sort order. Choose **Export** and verify the row and column counts. Export includes all columns and every matching row across pages in the current order, even when you have selected only a few cells.
+2. Check the filters and sort order. Choose **File → Export** and verify the row and column counts. Export includes all columns and every matching row across pages in the current order, even when you have selected only a few cells.
 3. Choose **Include headers** and **Add UTF-8 BOM** as needed. A BOM can help applications that otherwise misread Japanese text.
 4. Select **Save CSV** or **Save TSV**. Choose a separate destination. seere protects source files and asks before replacing an existing output file.
 5. Wait for **Rows exported** and check the reported count. Use **Stop** to request cancellation while saving.

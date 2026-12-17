@@ -45,6 +45,42 @@ pub(super) struct FileTables {
     preview: Option<Pending>,
 }
 impl FileTables {
+    pub(super) fn fork(&self, grid: &mut Grid) -> Self {
+        let mut file = Self {
+            parts: self.parts.clone(),
+            active: self.active,
+            initial: self.initial,
+            manual: self.manual,
+            slots: self
+                .slots
+                .iter()
+                .map(|slot| Slot {
+                    key: next_key(),
+                    data: slot.data.clone(),
+                    count: slot.count,
+                    grid: Default::default(),
+                    selected: slot.selected,
+                })
+                .collect(),
+            ..Default::default()
+        };
+        if let Some(last) = file.slots.last_mut() {
+            if file.active + 1 == self.slots.len() {
+                grid.set_sections(&file.parts[..file.manual]);
+            } else {
+                last.grid.set_sections(&file.parts[..file.manual]);
+            }
+            file.counts();
+        }
+        file
+    }
+
+    // The final slot always represents the full source. It remains valid
+    // when a selected region has a header layout the bridge cannot express.
+    pub(super) fn file_source(&self) -> Option<&crate::bridge::Source> {
+        self.slots.last()?.data.table.original.as_ref()
+    }
+
     fn counts(&mut self) {
         self.ui.set_custom_start(self.manual);
         self.ui.set_counts(

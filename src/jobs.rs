@@ -15,7 +15,14 @@ pub struct Snapshot {
     pub table: Table,
     pub view: View,
 }
+pub enum Transfer {
+    Open(crate::bridge::Source, Option<Box<Snapshot>>),
+    Copy(String, ImportOptions),
+    Verify(PathBuf, String),
+    Reload(PathBuf, String, ImportOptions),
+}
 pub enum Task {
+    Transfer(Box<Transfer>),
     Import(PathBuf, ImportOptions),
     Query(Snapshot),
     Inspect(Table, crate::structure::Part),
@@ -108,6 +115,33 @@ impl Job {
             *self.handle.lock().unwrap() = Some(w.db.interrupt_handle());
             w.check()?;
             let mut snapshot = match self.task {
+                Task::Transfer(request) => match *request {
+                    Transfer::Verify(path, sha) => {
+                        w.verify_source(&path, &sha)?;
+                        return Ok(Outcome::Saved(0));
+                    }
+                    Transfer::Open(source, existing) => {
+                        w.open_source(source, existing.map(|s| *s))?
+                    }
+                    Transfer::Copy(text, opts) => {
+                        let table = w.import_copy(&text, &opts)?;
+                        Snapshot {
+                            view: table.initial_view(),
+                            table,
+                        }
+                    }
+                    Transfer::Reload(path, sha, opts) => {
+                        let table = w.import(&path, &opts, |_| {})?;
+                        anyhow::ensure!(
+                            table.original.as_ref().is_some_and(|s| s.sha256 == sha),
+                            outdated()
+                        );
+                        Snapshot {
+                            view: table.initial_view(),
+                            table,
+                        }
+                    }
+                },
                 Task::Import(path, opts) => {
                     let table = w.import(&path, &opts, |n| {
                         let _ = self.tx.send(Signal::Update(n));
@@ -267,6 +301,133 @@ impl Drop for Queue {
         if let Some(h) = self.thread.take() {
             let _ = h.join();
         }
+    }
+}
+
+pub fn outdated() -> &'static str {
+    tr!(
+        "原本の版または読込設定が異なります。",
+        "The file version or import settings differ.",
+        "文件版本或导入设置不一致。",
+        "파일 버전이나 가져오기 설정이 다릅니다."
+    )
+}
+
+pub fn hidden() -> &'static str {
+    tr!(
+        "指定セルは見出し・範囲外・絞り込み等で表示できません。",
+        "The cell is a heading, outside this table, or filtered out.",
+        "指定单元格是表头、超出范围或被筛选隐藏。",
+        "머리글, 표 범위 또는 필터 때문에 셀을 표시할 수 없습니다."
+    )
+}
+
+pub fn source_options(source: &crate::bridge::Source) -> ImportOptions {
+    ImportOptions {
+        encoding: source.encoding.clone(),
+        delimiter: Some(source.delimiter),
+        header: source.header,
+        strict: true,
+        ..Default::default()
+    }
+}
+
+pub fn matches_source(a: &crate::bridge::Source, b: &crate::bridge::Source) -> bool {
+    a.path == b.path
+        && a.sha256 == b.sha256
+        && a.bom == b.bom
+        && a.encoding == b.encoding
+        && a.delimiter == b.delimiter
+        && a.header == b.header
+}
+
+impl Worker {
+    pub fn verify_source(&self, path: &std::path::Path, sha: &str) -> Result<()> {
+        use std::io::Read;
+        anyhow::ensure!(
+            path.is_absolute() && path.is_file() && path.canonicalize()? == path,
+            outdated()
+        );
+        let mut file = std::fs::File::open(path)?;
+        let before = file.metadata()?;
+        let mut digest = ring::digest::Context::new(&ring::digest::SHA256);
+        let mut buffer = vec![0; 65536];
+        loop {
+            self.check()?;
+            let count = file.read(&mut buffer)?;
+            if count == 0 {
+                break;
+            }
+            digest.update(&buffer[..count]);
+        }
+        let after = path.metadata()?;
+        anyhow::ensure!(
+            before.len() == after.len()
+                && before.modified()? == after.modified()?
+                && hex::encode(digest.finish()) == sha,
+            outdated()
+        );
+        Ok(())
+    }
+
+    pub fn open_source(
+        &self,
+        source: crate::bridge::Source,
+        existing: Option<Snapshot>,
+    ) -> Result<Snapshot> {
+        use anyhow::{Context as _, ensure};
+        ensure!(
+            matches!(source.delimiter, ',' | '\t')
+                && source.path.is_absolute()
+                && source.path.is_file()
+                && source.path.canonicalize()? == source.path
+                && source
+                    .path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .is_some_and(|e| matches!(
+                        e.to_ascii_lowercase().as_str(),
+                        "csv" | "tsv" | "txt"
+                    )),
+            outdated()
+        );
+        let mut snapshot = if let Some(s) = existing {
+            self.verify_source(&source.path, &source.sha256)?;
+            s
+        } else {
+            ensure!(matches!(source.header, None | Some(1)), outdated());
+            let table = self.import(&source.path, &source_options(&source), |_| {})?;
+            Snapshot {
+                view: table.initial_view(),
+                table,
+            }
+        };
+        let table = &snapshot.table;
+        ensure!(
+            table
+                .original
+                .as_ref()
+                .is_some_and(|o| matches_source(o, &source)),
+            outdated()
+        );
+        let view = &mut snapshot.view;
+        match (source.line, source.column) {
+            (None, None) => {}
+            (Some(line), Some(column)) => {
+                ensure!(
+                    line > 0
+                        && column
+                            .checked_sub(table.first_column)
+                            .is_some_and(|c| c < table.names.len()),
+                    hidden()
+                );
+                let pos = self.row_in_view(table, view, line)?.context(hidden())?;
+                view.size = view.size.min(table.page_limit());
+                view.page = usize::try_from(pos)? / view.size;
+            }
+            _ => anyhow::bail!(hidden()),
+        }
+        Ok(snapshot)
     }
 }
 

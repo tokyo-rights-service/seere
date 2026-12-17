@@ -200,15 +200,19 @@ impl Worker {
             .collect::<Vec<_>>()
             .join(",");
         let mut names = vec![String::new(); width];
+        let mut header_line = None;
         if p.headers > 0 {
             let mut stmt = self.db.prepare(&format!(
-                "SELECT {columns} FROM {id} WHERE rid BETWEEN {start} AND {skip} ORDER BY rid"
+                "SELECT line,{columns} FROM {id} WHERE rid BETWEEN {start} AND {skip} ORDER BY rid"
             ))?;
             let mut rows = stmt.query([])?;
             let mut size = 0;
             while let Some(row) = rows.next()? {
+                if header_line.is_none() {
+                    header_line = Some(usize::try_from(row.get::<_, u64>(0)?)?);
+                }
                 for (col, name) in names.iter_mut().enumerate() {
-                    if let Some(value) = row.get::<_, Option<String>>(col)?
+                    if let Some(value) = row.get::<_, Option<String>>(col + 1)?
                         && !value.trim().is_empty()
                         && *name != value
                     {
@@ -266,6 +270,10 @@ impl Worker {
         };
         let mut table=Table{
             first_column: p.first,
+            original: raw.original.clone().filter(|_| p.headers <= 1).map(|mut source| {
+                source.header = header_line;
+                source
+            }),
             lease:raw.lease.clone(),names,scales:vec![],inferred:vec![],
             total:end-skip-removed,format:raw.format.clone(),sheets:raw.sheets.clone(),
             source:raw.source.clone(),catalog:None,max_payload:raw.max_payload,

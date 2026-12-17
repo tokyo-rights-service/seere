@@ -6,12 +6,43 @@ use egui::{Align2, Color32, FontId, Key, Pos2, Rect, Sense, Stroke, Ui, Vec2, po
 const ROW: f32 = 28.0;
 const HEADER: f32 = 46.0;
 const GUTTER: f32 = 90.0;
-const INK: Color32 = Color32::from_rgb(43, 38, 56);
-const MUTED: Color32 = Color32::from_rgb(103, 96, 121);
-const PURPLE: Color32 = Color32::from_rgb(102, 54, 166);
-const LIGHT: Color32 = Color32::from_rgb(240, 233, 252);
-const RULE: Color32 = Color32::from_rgb(229, 225, 236);
-const PAPER: Color32 = Color32::from_rgb(249, 248, 252);
+struct Colors {
+    ink: Color32,
+    muted: Color32,
+    accent: Color32,
+    selected: Color32,
+    rule: Color32,
+    header: Color32,
+    stripe: Color32,
+}
+
+impl Colors {
+    fn for_ui(ui: &Ui) -> Self {
+        let visuals = ui.visuals();
+        if visuals.dark_mode {
+            Self {
+                ink: visuals.strong_text_color(),
+                muted: Color32::from_rgb(194, 185, 211),
+                accent: visuals.selection.stroke.color,
+                selected: visuals.selection.bg_fill,
+                rule: Color32::from_rgb(77, 69, 91),
+                header: Color32::from_rgb(49, 43, 60),
+                stripe: visuals.faint_bg_color,
+            }
+        } else {
+            Self {
+                ink: Color32::from_rgb(43, 38, 56),
+                muted: Color32::from_rgb(103, 96, 121),
+                accent: Color32::from_rgb(102, 54, 166),
+                selected: visuals.selection.bg_fill,
+                rule: Color32::from_rgb(229, 225, 236),
+                header: Color32::from_rgb(249, 248, 252),
+                stripe: Color32::from_rgb(252, 251, 254),
+            }
+        }
+    }
+}
+
 const COPY_LIMIT: usize = 16 * 1024 * 1024;
 type Row = (u64, Vec<Option<String>>);
 type Cell = (usize, usize);
@@ -78,13 +109,28 @@ fn section_mark(
     p: &egui::Painter,
     cell: Rect,
     part: &Part,
+    colors: &Colors,
     line: u64,
     jump: Option<u64>,
 ) {
     let (tag, color) = match part.kind {
-        Kind::Data => (tr!("表", "T", "表", "표"), PURPLE),
-        Kind::Metadata => (tr!("付", "M", "附", "부"), Color32::from_rgb(31, 110, 104)),
-        Kind::Suspect => ("!", Color32::from_rgb(162, 79, 10)),
+        Kind::Data => (tr!("表", "T", "表", "표"), colors.accent),
+        Kind::Metadata => (
+            tr!("付", "M", "附", "부"),
+            if ui.visuals().dark_mode {
+                Color32::from_rgb(122, 214, 204)
+            } else {
+                Color32::from_rgb(31, 110, 104)
+            },
+        ),
+        Kind::Suspect => (
+            "!",
+            if ui.visuals().dark_mode {
+                ui.visuals().warn_fg_color
+            } else {
+                Color32::from_rgb(162, 79, 10)
+            },
+        ),
         Kind::All => return,
     };
     let first = line == part.start;
@@ -106,7 +152,7 @@ fn section_mark(
     );
     if jump.is_some() {
         for x in [26.0, 30.0, 34.0] {
-            p.circle_filled(pos2(cell.left() + x, cell.top() + 2.0), 1.2, MUTED);
+            p.circle_filled(pos2(cell.left() + x, cell.top() + 2.0), 1.2, colors.muted);
         }
     }
     ui.interact(
@@ -225,8 +271,57 @@ fn column_at(edges: &[f32], x: f32) -> usize {
 }
 
 impl Grid {
+    /// Preserve tabular quoting even for one cell. A blank one-column
+    /// record needs explicit quotes so a receiver won't discard that row.
+    pub fn selection_tsv(&self, rows: &[Row]) -> Option<String> {
+        let ((top, left), (bottom, right)) = selected_bounds(self.anchor?, self.cursor?);
+        let mut out = String::new();
+        for row in rows.get(top..=bottom)? {
+            let cells = row.1.get(left..=right)?;
+            if cells.len() == 1 && cells[0].as_deref().unwrap_or_default().is_empty() {
+                out.push_str("\"\"\n");
+            } else {
+                append_record(
+                    &mut out,
+                    cells.iter().map(|v| v.as_deref().unwrap_or_default()),
+                )?;
+            }
+            if out.len() > 8 * 1024 * 1024 + 1 {
+                return None;
+            }
+        }
+        out.pop()?;
+        Some(out)
+    }
+
     pub fn cursor(&self) -> Option<(usize, usize)> {
         self.cursor
+    }
+
+    pub fn copy_selection(
+        &mut self,
+        ctx: &egui::Context,
+        names: &[String],
+        rows: &[Row],
+        headers: bool,
+    ) {
+        let Some((a, b)) = self.anchor.zip(self.cursor) else {
+            return;
+        };
+        if let Some(text) = copy_range(names, rows, a, b, headers) {
+            ctx.copy_text(text);
+        } else {
+            self.warn_copy = true;
+        }
+    }
+
+    pub fn detail_open(&self) -> bool {
+        self.detail
+    }
+
+    pub fn set_detail(&mut self, open: bool) {
+        self.detail = open && self.cursor.is_some();
+        self.detail_start = 0;
     }
 
     /// Only the full source view has an overlay. The detected ranges are
@@ -275,7 +370,8 @@ impl Grid {
         let names = headings.names;
         let (frame, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
         let p = ui.painter_at(frame);
-        p.rect_filled(frame, 0.0, Color32::WHITE);
+        let colors = Colors::for_ui(ui);
+        p.rect_filled(frame, 0.0, ui.visuals().panel_fill);
         let gutter_width = if self.sections.is_empty() {
             GUTTER
         } else {
@@ -356,7 +452,7 @@ impl Grid {
             pos2(frame.left(), visible.top()),
             pos2(body.left(), visible.bottom()),
         ));
-        let line = Stroke::new(1.0_f32, RULE);
+        let line = Stroke::new(1.0_f32, colors.rule);
 
         let pick = |pos: Pos2| -> Option<Cell> {
             let delta = pos - origin;
@@ -375,8 +471,7 @@ impl Grid {
             if let Some(cell) = pos.and_then(pick) {
                 self.select(cell, ui.input(|i| i.modifiers.shift), selected);
                 if response.double_clicked() {
-                    self.detail = true;
-                    self.detail_start = 0;
+                    self.set_detail(true);
                 }
             }
         }
@@ -421,12 +516,12 @@ impl Grid {
             }
         }
 
-        p.rect_filled(head, 0.0, PAPER);
-        p.rect_filled(foot, 0.0, PAPER);
+        p.rect_filled(head, 0.0, colors.header);
+        p.rect_filled(foot, 0.0, colors.header);
         p.rect_filled(
             Rect::from_min_max(frame.min, pos2(body.left(), frame.bottom())),
             0.0,
-            PAPER,
+            colors.header,
         );
         let gutter = |y, h| Rect::from_min_size(pos2(frame.left(), y), vec2(gutter_width, h));
         let gutter_header = gutter(head.top(), HEADER);
@@ -435,7 +530,7 @@ impl Grid {
             gutter_header,
             tr!("元行", "Source row", "原始行", "원본 행"),
             true,
-            MUTED,
+            colors.muted,
         );
         if !self.sections.is_empty() {
             label(
@@ -443,7 +538,7 @@ impl Grid {
                 gutter_header,
                 tr!("区間", "Part", "区段", "구간"),
                 false,
-                MUTED,
+                colors.muted,
             );
             ui.interact(gutter_header, ui.id().with("sections"), Sense::hover())
                 .on_hover_text(tr!(
@@ -459,7 +554,7 @@ impl Grid {
                 gutter(foot.top(), footer_height),
                 tr!("集計", "Summary", "汇总", "집계"),
                 true,
-                PURPLE,
+                colors.accent,
             );
         }
 
@@ -471,11 +566,11 @@ impl Grid {
             let y = origin.y + r as f32 * ROW;
             let rect = Rect::from_min_size(pos2(body.left(), y), vec2(visible.width(), ROW));
             if r % 2 == 1 {
-                cells.rect_filled(rect, 0.0, Color32::from_rgb(252, 251, 254));
+                cells.rect_filled(rect, 0.0, colors.stripe);
             }
             let number = gutter(y, ROW);
             if self.cursor.is_some_and(|c| c.0 == r) {
-                left.rect_filled(number, 0.0, LIGHT);
+                left.rect_filled(number, 0.0, colors.selected);
             }
             if let Some(part) = self.section_at(row.0) {
                 // Gaps between displayed source numbers may also come from
@@ -484,11 +579,11 @@ impl Grid {
                     .checked_sub(1)
                     .map(|prev| rows[prev].0)
                     .filter(|prev| prev.checked_add(1) != Some(row.0));
-                section_mark(ui, &left, number, part, row.0, jump);
+                section_mark(ui, &left, number, part, &colors, row.0, jump);
             }
             let mut digits = number;
             digits.min.x = digits.max.x - GUTTER;
-            label(&left, digits, &row.0.to_string(), true, MUTED);
+            label(&left, digits, &row.0.to_string(), true, colors.muted);
             left.line_segment([number.left_bottom(), number.right_bottom()], line);
             cells.line_segment([rect.left_bottom(), rect.right_bottom()], line);
         }
@@ -503,7 +598,7 @@ impl Grid {
                     "표시할 행이 없습니다"
                 ),
                 FontId::proportional(14.0),
-                MUTED,
+                colors.muted,
             );
         }
         for c in first_col..=last_col {
@@ -515,7 +610,11 @@ impl Grid {
             let header_response = ui.interact(hit, id, Sense::click());
             let active = *selected == c;
             if active || header_response.hovered() {
-                column_painter.rect_filled(title, 0.0, if active { LIGHT } else { RULE });
+                column_painter.rect_filled(
+                    title,
+                    0.0,
+                    if active { colors.selected } else { colors.rule },
+                );
             }
             if header_response.clicked() {
                 *selected = c;
@@ -527,7 +626,7 @@ impl Grid {
             if active {
                 column_painter.line_segment(
                     [title.left_bottom(), title.right_bottom()],
-                    Stroke::new(3.0_f32, PURPLE),
+                    Stroke::new(3.0_f32, colors.accent),
                 );
             }
             let number = numeric.get(c).copied().unwrap_or(false);
@@ -547,13 +646,16 @@ impl Grid {
                 Align2::LEFT_CENTER,
                 &position,
                 FontId::proportional(11.5),
-                if active { PURPLE } else { MUTED },
+                if active { colors.accent } else { colors.muted },
             );
             let mut name_rect = title;
             name_rect.min.y += 19.0;
             name_rect.max.y -= 2.0;
-            let kind_text =
-                column_painter.layout_no_wrap(kind.to_owned(), FontId::proportional(11.0), MUTED);
+            let kind_text = column_painter.layout_no_wrap(
+                kind.to_owned(),
+                FontId::proportional(11.0),
+                colors.muted,
+            );
             let kind_x = title.right() - 9.0 - kind_text.size().x;
             let kind_y = if kind_x < address.right() + 5.0 {
                 name_rect.max.x = kind_x;
@@ -562,13 +664,13 @@ impl Grid {
                 top
             };
             let kind_pos = pos2(kind_x, kind_y - kind_text.size().y * 0.5);
-            column_painter.galley(kind_pos, kind_text, MUTED);
+            column_painter.galley(kind_pos, kind_text, colors.muted);
             label(
                 &column_painter,
                 name_rect,
                 &names[c],
                 false,
-                if active { PURPLE } else { INK },
+                if active { colors.accent } else { colors.ink },
             );
 
             let handle =
@@ -582,7 +684,7 @@ impl Grid {
             }
             if resize.double_clicked() {
                 let measure = |s: &str| {
-                    p.layout_no_wrap(preview(s, 960.0), FontId::proportional(13.0), INK)
+                    p.layout_no_wrap(preview(s, 960.0), FontId::proportional(13.0), colors.ink)
                         .size()
                         .x
                 };
@@ -601,18 +703,18 @@ impl Grid {
                 if bounds
                     .is_some_and(|((a, b), (z, w))| (a..=z).contains(&r) && (b..=w).contains(&c))
                 {
-                    cells.rect_filled(rect.shrink(0.5), 0.0, LIGHT);
+                    cells.rect_filled(rect.shrink(0.5), 0.0, colors.selected);
                 }
                 if self.cursor == Some((r, c)) {
                     cells.rect_stroke(
                         rect,
                         0.0,
-                        Stroke::new(1.6_f32, PURPLE),
+                        Stroke::new(1.6_f32, colors.accent),
                         egui::StrokeKind::Inside,
                     );
                 }
                 if let Some(s) = value(row, c) {
-                    label(&cells, rect, s, number, INK);
+                    label(&cells, rect, s, number, colors.ink);
                 }
             }
             if let Some(s) = summary.get(c).filter(|_| footer_height > 0.0) {
@@ -622,7 +724,7 @@ impl Grid {
                         pos2(x, foot.top() + 4.0 + n as f32 * 19.0),
                         vec2(width, 19.0),
                     );
-                    label(&foot_painter, rect, item, number, PURPLE);
+                    label(&foot_painter, rect, item, number, colors.accent);
                 }
             }
             let x = title.right();
@@ -677,12 +779,8 @@ impl Grid {
                 || (i.modifiers.command && i.key_pressed(Key::C));
             (key, copy, i.modifiers.shift)
         });
-        if copy && let Some(a) = self.anchor {
-            if let Some(text) = copy_range(names, rows, a, (r, c), headers) {
-                ui.ctx().copy_text(text);
-            } else {
-                self.warn_copy = true;
-            }
+        if copy {
+            self.copy_selection(ui.ctx(), names, rows, headers);
         }
         match key? {
             Key::ArrowLeft => Some((r, c.saturating_sub(1))),
@@ -738,7 +836,7 @@ impl Grid {
             ))
             .id(id.with("details"))
             .open(&mut open)
-            .default_width(450.0)
+            .default_width(450.0_f32.min(ui.ctx().screen_rect().width() - 40.0))
             .collapsible(false)
             .show(ui.ctx(), |ui| {
                 ui.strong(trf!(
@@ -767,7 +865,7 @@ impl Grid {
                     });
                 }
                 ui.separator();
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     if content.len() > 4096 {
                         if ui
                             .add_enabled(
@@ -813,6 +911,91 @@ impl Grid {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn commands_only_use_the_current_grid_and_keep_the_copy_limit() {
+        let ctx = egui::Context::default();
+        let names = ["A".into(), "B".into()];
+        let rows = [(1, vec![Some("0012".into()), Some("102".into())])];
+        let mut first = Grid::default();
+        let mut second = Grid::default();
+        first.focus_row(0, 0);
+        second.set_detail(true);
+        assert!(!second.detail_open());
+        second.focus_row(0, 1);
+        second.set_detail(true);
+        assert!(second.detail_open() && !first.detail_open());
+        let output = ctx.run(Default::default(), |ctx| {
+            second.copy_selection(ctx, &names, &rows, true);
+            first.copy_selection(ctx, &names, &rows, false);
+        });
+        assert_eq!(
+            output.platform_output.commands,
+            [
+                egui::OutputCommand::CopyText("B\n102".into()),
+                egui::OutputCommand::CopyText("0012".into())
+            ]
+        );
+        second.set_detail(false);
+        assert!(!second.detail_open());
+        let huge = [(1, vec![Some("a".repeat(COPY_LIMIT + 1))])];
+        let output = ctx.run(Default::default(), |ctx| {
+            first.copy_selection(ctx, &names, &huge, false);
+        });
+        assert!(output.platform_output.commands.is_empty());
+        assert!(first.warn_copy && !second.warn_copy);
+    }
+
+    #[test]
+    fn narrow_table_keeps_original_values_and_selection_in_both_themes() {
+        for visuals in [egui::Visuals::light(), egui::Visuals::dark()] {
+            let ctx = egui::Context::default();
+            let selection = visuals.selection.bg_fill;
+            ctx.set_visuals(visuals);
+            let names = ["Product".into(), "Qty".into()];
+            let rows = [(1, vec![Some("00013".into()), Some("50".into())])];
+            let mut grid = Grid::default();
+            grid.focus_row(0, 0);
+            for scale in [1., 2.] {
+                let mut input = egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(420., 190.))),
+                    ..Default::default()
+                };
+                input
+                    .viewports
+                    .get_mut(&egui::ViewportId::ROOT)
+                    .unwrap()
+                    .native_pixels_per_point = Some(scale);
+                let output = ctx.run(input, |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        grid.show(
+                            ui,
+                            Headings {
+                                names: &names,
+                                first: 1,
+                                excel: false,
+                            },
+                            &rows,
+                            &[false, true],
+                            &mut 0,
+                            &[String::new(), "Total 50".into()],
+                        );
+                    });
+                });
+                assert_eq!(output.pixels_per_point, scale);
+                let shapes = &output.shapes;
+                assert!(
+                    shapes
+                        .iter()
+                        .any(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.fill == selection))
+                );
+                for text in ["Product", "00013", "Total 50"] {
+                    assert!(shapes.iter().any(|s| matches!(&s.shape,
+                        egui::Shape::Text(t) if t.galley.text() == text && s.clip_rect.contains(t.pos))));
+                }
+            }
+        }
+    }
 
     #[test]
     fn narrow_headers_show_position_separately_from_name_and_type() {

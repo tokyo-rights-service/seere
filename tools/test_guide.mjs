@@ -7,28 +7,28 @@ import { chromium } from "playwright";
 
 const origin = "https://seere.rights.tokyo";
 const live = process.argv.includes("--live");
-const previewVersion = "0.1.5-preview.4";
+const previewVersion = "0.1.5-preview.5";
 const previewUrl = "https://github.com/tokyo-rights-service/seere/releases/tag/v" + previewVersion;
 const locales = {
   ja: {
     intro: ["誰でも無料", "オープンソース"],
     languages: ["日本語", "英語", "中国語（簡体字）", "韓国語"],
-    labels: ["適用", "集計して比較"],
+    labels: ["適用", "データ → 集計して比較"],
   },
   en: {
     intro: ["free for everyone", "open-source"],
     languages: ["Japanese", "English", "Simplified Chinese", "Korean"],
-    labels: ["Apply", "Compare totals"],
+    labels: ["Apply", "Data → Compare totals"],
   },
   ko: {
     intro: ["누구나 무료", "오픈 소스"],
     languages: ["일본어", "영어", "중국어 간체", "한국어"],
-    labels: ["적용", "집계 비교"],
+    labels: ["적용", "데이터 → 집계 비교"],
   },
   "zh-CN": {
     intro: ["任何人都可以免费", "开源"],
     languages: ["日语", "英语", "简体中文", "韩语"],
-    labels: ["应用", "汇总比较"],
+    labels: ["应用", "数据 → 汇总比较"],
   },
 };
 const guide = lang => lang === "ja" ? "guide" : "guide-" + lang;
@@ -97,7 +97,7 @@ try {
     await page.locator('.hero a[href="' + guide(lang) + '.html"]').click();
     assert.equal(await page.locator("html").getAttribute("lang"), lang);
     await checkFavicon();
-    await checkCopy(".start", ["Language", ...languages]);
+    await checkCopy(".start", ["Language", "F10", "Ctrl+Shift+N", ...languages]);
     await checkCopy("article", labels);
     assert.equal(await page.locator('link[rel=canonical]').getAttribute("href"), origin + "/" + guide(lang));
     assert.equal(await page.locator("nav [aria-current]").getAttribute("lang"), lang);

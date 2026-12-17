@@ -5,7 +5,7 @@ Use **Compare totals** when the order, names or number of rows differ. seere gro
 ## Compare the examples
 
 1. Download [left.csv](https://github.com/tokyo-rights-service/seere/blob/main/examples/left.csv) and [right.csv](https://github.com/tokyo-rights-service/seere/blob/main/examples/right.csv) as raw files. Open both as UTF-8 with comma delimiters and headers on row 1. Wait for three rows on the left and four on the right. Clear any column filters.
-2. Choose **Compare totals**. Set **Left** to `left.csv` and **Right** to `right.csv`. Use **Swap** if the inputs are reversed.
+2. Choose **Data → Compare totals**. Set **Left** to `left.csv` and **Right** to `right.csv`. Use **Swap** if the inputs are reversed.
 3. Under **Group by**, use **+ Add** to make three key pairs. Leave **Treat as number** off for each key to preserve codes such as `01`.
 4. Under **Metrics**, add the three remaining pairs. Select the methods shown below. **Sum** uses numbers automatically. Keep the tags as text for **Distinct count**.
 

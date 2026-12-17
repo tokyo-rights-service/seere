@@ -1,5 +1,5 @@
 //! User-controlled update checks. Table jobs and network access run independently.
-use super::{GRAY, PURPLE, primary};
+use super::{accent, muted, primary};
 use crate::updates::{self, Check, Prepared, Release};
 use eframe::egui::{self, Context, RichText, Ui};
 use std::{
@@ -326,7 +326,7 @@ impl Updates {
         match updates::apply(prepared) {
             Ok(()) => {
                 self.status = Some(Status::Restarting);
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close);
             }
             Err(_) => {
                 if let Some(path) = marker {
@@ -337,6 +337,12 @@ impl Updates {
         }
     }
 
+    pub(super) fn restarting(&self) -> bool {
+        matches!(self.status, Some(Status::Restarting))
+    }
+    pub(super) fn notification(&self) -> bool {
+        self.notify
+    }
     pub(super) fn visible(&self) -> bool {
         self.visible
     }
@@ -360,7 +366,7 @@ impl Updates {
             )
         };
         if ui
-            .button(RichText::new(caption).color(PURPLE))
+            .button(RichText::new(caption).color(accent(ui)))
             .on_hover_text(trf!(
                 "seere {VERSION} · 更新を確認",
                 "seere {VERSION} · Check for updates",
@@ -429,9 +435,9 @@ impl Updates {
                         ))
                         .size(19.)
                         .strong()
-                        .color(PURPLE),
+                        .color(accent(ui)),
                     );
-                    ui.label(RichText::new(format!("v{VERSION}")).color(GRAY));
+                    ui.label(RichText::new(format!("v{VERSION}")).color(muted(ui)));
                 });
                 ui.separator();
                 egui::ScrollArea::vertical()
@@ -546,7 +552,7 @@ impl Updates {
                 ui.push_id("restart-confirm", |ui| {
                     if work.tabs > 0 {
                         ui.colored_label(
-                            PURPLE,
+                            accent(ui),
                             trf!(
                                 "再起動すると {} 個のタブと絞り込み条件が消えます。",
                                 "Restarting will close your open tabs ({}) and clear their filters.",
@@ -666,10 +672,10 @@ impl Updates {
             "Checking for updates connects to seere.rights.tokyo and shares information such as your IP address. File names, table contents and search criteria are never sent.",
             "检查更新时会连接到 seere.rights.tokyo，该网站将收到您的 IP 地址等信息。不会发送文件名、表格内容或搜索条件。",
             "업데이트 확인 시 seere.rights.tokyo에 연결하며 IP 주소 등의 정보가 해당 사이트에 전달됩니다. 파일 이름, 표 내용, 검색 조건은 전송하지 않습니다."
-        )).color(GRAY));
+        )).color(muted(ui)));
         if self.pref_error || self.dir.is_none() {
             ui.colored_label(
-                PURPLE,
+                accent(ui),
                 tr!(
                     "自動確認の設定を保存できません。手動確認は利用できます。",
                     "Could not save the automatic check setting. You can still check manually.",

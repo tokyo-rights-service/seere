@@ -31,7 +31,8 @@
       <a href="en.html">← Back to seere</a>
       <h1>seere <span>user guide</span></h1>
       <p>Check the quantities in an inventory report, then compare two CSV files with different column layouts. Click any screenshot to enlarge it.</p>
-      <p>seere follows your computer’s language by default. Use the Language menu at the top of the app to choose English, Japanese, Simplified Chinese or Korean. seere remembers your choice. If you have tabs open, the change takes effect when you close all tabs or restart the app. This guide uses English button names. The screenshots show the Japanese interface, and the sample files have Japanese column names.</p>
+      <p>seere follows your computer’s language by default. Use Language under the settings gear at the top right to choose English, Japanese, Simplified Chinese or Korean. seere remembers your choice. If you have tabs open, the change takes effect when you close all tabs or restart the app. This guide uses English button names. The screenshots show the Japanese interface, and the sample files have Japanese column names.</p>
+      <p>Screenshots show an earlier version. Press F10 to open the menus. Use the arrow keys to choose a command, Enter to run it and Esc to close the menu. Use <strong>Window → Open table in another window</strong> (Ctrl+Shift+N) to try different filters side by side. For a comparison, open both tables in the same window.</p>
       <div class="samples">
         <strong>Sample files</strong>
         <a href="examples/multiple-tables.tsv" download>multiple-tables.tsv ↓</a>
@@ -51,7 +52,7 @@
       <article>
         <section id="open">
           <h2>Open a table</h2>
-          <p>Drag <code>multiple-tables.tsv</code> into the window or select it with <strong>Open files</strong>. Once the preview ends, select <strong>Table 1</strong>. Below the eight rows, you’ll see totals of 239 units received and 109 dispatched.</p>
+          <p>Drag <code>multiple-tables.tsv</code> into the window or select it with <strong>File → Open files</strong>. Once the preview ends, select <strong>Table 1</strong>. Below the eight rows, you’ll see totals of 239 units received and 109 dispatched.</p>
           <a class="preview" href="screens/tables.png">
             <img src="screens/tables.png" width="1220" height="780" alt="Inventory table with receipts and dispatches for products 001 to 008 and totals at the bottom.">
             Enlarge screenshot <span aria-hidden="true">↗</span>
@@ -74,12 +75,12 @@
           <details>
             <summary>Combine filters and sort by multiple columns</summary>
             <p>In the same column, enter <code>y</code> and click <strong>Add with OR</strong> to show all four rows containing x or y. Click <strong>Replace</strong> or press Enter to replace that column’s filters. A filter on another column narrows the results to rows that match both columns.</p>
-            <p>Choose a column and click <strong>Ascending</strong> or <strong>Descending</strong>. To break ties, hold Shift while choosing the sort order for another column. Click <strong>Original order</strong> to clear sorting.</p>
+            <p>Choose a column and click <strong>Data → Ascending</strong> or <strong>Data → Descending</strong>. To break ties, hold Shift while choosing the sort order for another column. Click <strong>Original order</strong> to clear sorting.</p>
           </details>
         </section>
         <section id="values">
           <h2>Count occurrences of each value</h2>
-          <p>In <code>right.csv</code>, click <strong>Clear column filters</strong> to show all four rows again. Select <strong lang="ja">ラベル</strong> (Label) and check <strong>Distinct count</strong> to see how many different nonblank values it contains. Click <strong>List values</strong> for a new tab listing each value and its frequency.</p>
+          <p>In <code>right.csv</code>, click <strong>Clear column filters</strong> to show all four rows again. Select <strong lang="ja">ラベル</strong> (Label) and check <strong>Distinct count</strong> to see how many different nonblank values it contains. Click <strong>Data → List values</strong> for a new tab listing each value and its frequency.</p>
           <a class="preview" href="screens/values.png">
             <img src="screens/values.png" width="1220" height="780" loading="lazy" alt="The labels p and q each appear twice.">
             Enlarge screenshot <span aria-hidden="true">↗</span>
@@ -88,7 +89,7 @@
         </section>
         <section id="compare">
           <h2>Match columns across two tables</h2>
-          <p>Return to <code>left.csv</code> and click <strong>Compare totals</strong>. Each table’s filters apply. Choose the original <code>left.csv</code> (3 rows) on the left and <code>right.csv</code> (4 rows) on the right. Click <strong>Swap</strong> if the inputs are reversed.</p>
+          <p>Return to <code>left.csv</code> and click <strong>Data → Compare totals</strong>. Each table’s filters apply. Choose the original <code>left.csv</code> (3 rows) on the left and <code>right.csv</code> (4 rows) on the right. Click <strong>Swap</strong> if the inputs are reversed.</p>
           <p>Use <strong>+ Add</strong> to make three pairs under <strong>Group by</strong> and three under <strong>Metrics</strong>. Keep the first three pairs as text. For the last three, choose the sum of units, sum of points and distinct label count.</p>
           <table>
             <thead><tr><th>Left</th><th>Right</th><th>Use</th></tr></thead>
@@ -119,7 +120,7 @@
         <section id="export">
           <h2>Copy cells or save a separate file</h2>
           <p>To copy a range, drag across cells and press Ctrl+C on Windows or Command+C on Mac. Hold Shift with the shortcut to include headers.</p>
-          <p>To save a table, select its tab and click <strong>Export</strong>. Check the row and column counts. Even if you select only a few cells, the export includes every column and all matching rows across pages in the current order.</p>
+          <p>To save a table, select its tab and click <strong>File → Export</strong>. Check the row and column counts. Even if you select only a few cells, the export includes every column and all matching rows across pages in the current order.</p>
           <a class="preview" href="screens/export.png">
             <img src="screens/export.png" width="1220" height="780" loading="lazy" alt="Export dialog with row and column counts, header and UTF-8 BOM options, and CSV and TSV buttons.">
             Enlarge screenshot <span aria-hidden="true">↗</span>

@@ -31,7 +31,8 @@
       <a href="index.html">← seere トップ</a>
       <h1>seere <span>の使い方</span></h1>
       <p>まずは在庫表を開いて、入庫数を確認しましょう。次に、列の並びが違う2つの CSV を比較して、差が出た行を探します。画面をクリックすると拡大できます。</p>
-      <p>初回起動時にパソコンの設定に合わせて表示言語が決まります。アプリ上部の「<span lang="en">Language</span>」で日本語・英語・中国語（簡体字）・韓国語から選ぶと、設定が保存されます。作業中の変更は、すべてのタブを閉じるか、アプリを再起動すると反映されます。このガイドでは日本語の画面を使います。</p>
+      <p>初回起動時にパソコンの設定に合わせて表示言語が決まります。右上の歯車を押し、「<span lang="en">Language</span>」で日本語・英語・中国語（簡体字）・韓国語から選ぶと、設定が保存されます。作業中の変更は、すべてのタブを閉じるか、アプリを再起動すると反映されます。このガイドでは日本語の画面を使います。</p>
+      <p>画面例は旧版です。F10 でメニューを開き、矢印キーで選んで Enter で実行します。Esc で閉じます。<strong>ウィンドウ → 同じ表を別窓で開く</strong>（Ctrl+Shift+N）で、同じ表を別々に絞り込めます。集計して比較する表は同じ窓で開いてください。</p>
       <div class="samples">
         <strong>練習用ファイル</strong>
         <a href="examples/multiple-tables.tsv" download>multiple-tables.tsv ↓</a>
@@ -51,7 +52,7 @@
       <article>
         <section id="open">
           <h2>表を開く</h2>
-          <p><code>multiple-tables.tsv</code> をウィンドウにドラッグするか、<strong>ファイルを開く</strong> から選びます。プレビューが終わったら <strong>表1</strong> を選びます。8行の下に入庫の合計 239、出庫の合計 109 が表示されます。</p>
+          <p><code>multiple-tables.tsv</code> をウィンドウにドラッグするか、<strong>ファイル → ファイルを開く</strong> から選びます。プレビューが終わったら <strong>表1</strong> を選びます。8行の下に入庫の合計 239、出庫の合計 109 が表示されます。</p>
           <a class="preview" href="screens/tables.png">
             <img src="screens/tables.png" width="1220" height="780" alt="在庫表の表1。商品ID 001〜008 の入庫数と出庫数、最下部の合計。">
             画面を拡大 <span aria-hidden="true">↗</span>
@@ -74,12 +75,12 @@
           <details>
             <summary>複数の条件で絞り込む・並べ替える</summary>
             <p>同じ列で <code>y</code> を入力し <strong>ORで追加</strong> を押すと、x または y の4行になります。<strong>置き換え</strong> または Enter でその列の条件を上書きできます。別の列にも条件を付けると、両方の列の条件を満たす行だけが残ります。</p>
-            <p>列を選んで <strong>昇順</strong> または <strong>降順</strong> を押します。Shift を押しながら次の列の並び順を選ぶと、同じ値の行をさらに並べ替えられます。<strong>元の順序</strong> で戻せます。</p>
+            <p>列を選んで <strong>データ → 昇順</strong> または <strong>データ → 降順</strong> を押します。Shift を押しながら次の列の並び順を選ぶと、同じ値の行をさらに並べ替えられます。<strong>元の順序</strong> で戻せます。</p>
           </details>
         </section>
         <section id="values">
           <h2>値ごとの件数を調べる</h2>
-          <p><code>right.csv</code> で <strong>列条件を解除</strong> を押して4行に戻します。<strong>ラベル</strong> 列を選び、<strong>ユニーク件数</strong> をオンにすると、空欄を除いた値の種類数が分かります。<strong>値の一覧</strong> を押すと、値と出現件数が別のタブに開きます。</p>
+          <p><code>right.csv</code> で <strong>列条件を解除</strong> を押して4行に戻します。<strong>ラベル</strong> 列を選び、<strong>ユニーク件数</strong> をオンにすると、空欄を除いた値の種類数が分かります。<strong>データ → 値の一覧</strong> を押すと、値と出現件数が別のタブに開きます。</p>
           <a class="preview" href="screens/values.png">
             <img src="screens/values.png" width="1220" height="780" loading="lazy" alt="ラベルの一覧。p と q がそれぞれ2件ずつ。">
             画面を拡大 <span aria-hidden="true">↗</span>
@@ -88,7 +89,7 @@
         </section>
         <section id="compare">
           <h2>2つの表を対応させる</h2>
-          <p><code>left.csv</code> のタブに戻り、<strong>集計して比較</strong> を押します。比較には各表の絞り込みが反映されます。左に <code>left.csv</code>（3件）、右に <code>right.csv</code>（4件）の元の表を選びます。左右が逆なら <strong>入替</strong> を押します。</p>
+          <p><code>left.csv</code> のタブに戻り、<strong>データ → 集計して比較</strong> を押します。比較には各表の絞り込みが反映されます。左に <code>left.csv</code>（3件）、右に <code>right.csv</code>（4件）の元の表を選びます。左右が逆なら <strong>入替</strong> を押します。</p>
           <p><strong>グループ化する列</strong> と <strong>集計項目</strong> でそれぞれ <strong>＋ 追加</strong> を使って3組ずつ作ります。下の表の上3組は文字のままにし、下3組は集計方法を選びます。</p>
           <table>
             <thead><tr><th>左</th><th>右</th><th>用途</th></tr></thead>
@@ -119,7 +120,7 @@
         <section id="export">
           <h2>コピーする・別のファイルに保存する</h2>
           <p>一部のセルだけを使うには、範囲をドラッグして Windows では Ctrl+C、Mac では Command+C を押します。Shift も押すと見出しを含めてコピーできます。</p>
-          <p>表全体を保存するには、保存したいタブで <strong>出力</strong> を押します。選択範囲にかかわらず、条件に合う全ページの全列が現在の並び順で出力されます。件数と列数を確認しましょう。</p>
+          <p>表全体を保存するには、保存したいタブで <strong>ファイル → 出力</strong> を押します。選択範囲にかかわらず、条件に合う全ページの全列が現在の並び順で出力されます。件数と列数を確認しましょう。</p>
           <a class="preview" href="screens/export.png">
             <img src="screens/export.png" width="1220" height="780" loading="lazy" alt="抽出結果を出力する画面。件数と列数、見出しと UTF-8 BOM の設定、CSV と TSV の保存ボタン。">
             画面を拡大 <span aria-hidden="true">↗</span>

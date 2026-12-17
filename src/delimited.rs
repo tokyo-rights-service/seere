@@ -1,5 +1,5 @@
 //! Bounded delimited text reader shared by strict and multi-table import.
-use crate::{ImportOptions, Input};
+use crate::{ImportOptions, Input, bridge::Source};
 use anyhow::{Context, Result, bail, ensure};
 use encoding_rs::{DecoderResult, Encoding, SHIFT_JIS, UTF_8, UTF_16BE, UTF_16LE};
 use std::{fs::File, io::Read, path::Path};
@@ -13,6 +13,7 @@ fn charset(sample: &[u8], requested: &str) -> Result<(&'static Encoding, usize)>
         "" | "auto" | "自動" | "自動判定" => None,
         "utf-8" | "utf8" | "utf-8 bom" => Some(UTF_8),
         "cp932" | "shift_jis" | "shift-jis" | "sjis" | "windows-31j" => Some(SHIFT_JIS),
+        "euc-jp" => Some(encoding_rs::EUC_JP),
         "utf-16le" | "utf16le" => Some(UTF_16LE),
         "utf-16be" | "utf16be" => Some(UTF_16BE),
         _ => bail!(tr!(
@@ -151,6 +152,8 @@ struct Records<'a> {
     format: String,
     delimiter: char,
     width: Option<usize>,
+    preserve_blank: bool,
+    header_line: Option<usize>,
     record: usize,
     line: u64,
     start: u64,
@@ -226,6 +229,7 @@ impl Records<'_> {
             self.width = Some(values.len());
             let format = std::mem::take(&mut self.format);
             if self.header.is_some() {
+                self.header_line = Some(self.start as usize);
                 let names = values.into_iter().map(Option::unwrap_or_default).collect();
                 return (self.emit)(Input::Header { names, format });
             }
@@ -249,6 +253,11 @@ impl Records<'_> {
                     self.line += 1;
                 }
                 if self.state != State::Quoted {
+                    // An empty record in a one-column transfer is an empty
+                    // cell. The second half of CRLF never starts a new row.
+                    if self.preserve_blank && !paired_lf && self.bytes == 0 {
+                        self.bytes = 1;
+                    }
                     self.finish_record()?;
                     self.start = self.line;
                     continue;
@@ -306,8 +315,8 @@ pub fn read(
     path: &Path,
     options: &ImportOptions,
     emit: &mut dyn FnMut(Input) -> Result<()>,
-) -> Result<()> {
-    read_impl(path, options, emit, false)
+) -> Result<Source> {
+    read_impl(path, options, emit, false, None)
 }
 
 /// Keep every nonblank logical record, including headers and trailers.
@@ -315,8 +324,16 @@ pub fn read_raw(
     path: &Path,
     options: &ImportOptions,
     emit: &mut dyn FnMut(Input) -> Result<()>,
+) -> Result<Source> {
+    read_impl(path, options, emit, true, None)
+}
+
+pub fn read_copy(
+    text: &str,
+    options: &ImportOptions,
+    emit: &mut dyn FnMut(Input) -> Result<()>,
 ) -> Result<()> {
-    read_impl(path, options, emit, true)
+    read_impl(Path::new(""), options, emit, false, Some(text)).map(|_| ())
 }
 
 fn read_impl(
@@ -324,7 +341,8 @@ fn read_impl(
     options: &ImportOptions,
     emit: &mut dyn FnMut(Input) -> Result<()>,
     raw: bool,
-) -> Result<()> {
+    copy: Option<&str>,
+) -> Result<Source> {
     let header = if raw { None } else { options.header };
     ensure!(
         header != Some(0),
@@ -344,12 +362,15 @@ fn read_impl(
             "따옴표나 줄 바꿈은 구분 기호로 사용할 수 없습니다."
         )
     );
-    let mut file = File::open(path).context(tr!(
-        "ファイルを開けません。",
-        "Could not open the file.",
-        "无法打开文件。",
-        "파일을 열 수 없습니다."
-    ))?;
+    let mut file: Box<dyn Read + '_> = match copy {
+        Some(text) => Box::new(text.as_bytes()),
+        None => Box::new(File::open(path).context(tr!(
+            "ファイルを開けません。",
+            "Could not open the file.",
+            "无法打开文件。",
+            "파일을 열 수 없습니다."
+        ))?),
+    };
     let mut bytes = vec![0; CHUNK];
     let mut n = file.read(&mut bytes).context(tr!(
         "先頭の読み込みに失敗しました。",
@@ -357,7 +378,20 @@ fn read_impl(
         "无法读取文件开头。",
         "파일의 시작 부분을 읽을 수 없습니다."
     ))?;
-    let (encoding, mut pos) = charset(&bytes[..n], &options.encoding)?;
+    let mut digest = ring::digest::Context::new(&ring::digest::SHA256);
+    digest.update(&bytes[..n]);
+    // A leading U+FEFF in a text transfer is data, not a byte order mark.
+    let (encoding, mut pos) = if copy.is_some() {
+        (UTF_8, 0)
+    } else {
+        charset(&bytes[..n], &options.encoding)?
+    };
+    let bom = pos > 0;
+    let name = if encoding == SHIFT_JIS {
+        "CP932"
+    } else {
+        encoding.name()
+    };
     let mut decoder = encoding.new_decoder_without_bom_handling();
     let mut text = String::with_capacity(CHUNK * 3 + 16);
     let fallback = if path
@@ -375,6 +409,8 @@ fn read_impl(
         format: String::new(),
         delimiter: fallback,
         width: None,
+        preserve_blank: copy.is_some(),
+        header_line: None,
         record: 0,
         line: 1,
         start: 1,
@@ -397,11 +433,6 @@ fn read_impl(
             let sep = match parser.delimiter {
                 '\t' => tr!("タブ", "Tab", "制表符", "탭").to_string(),
                 c => c.to_string(),
-            };
-            let name = if encoding == SHIFT_JIS {
-                "CP932"
-            } else {
-                encoding.name()
             };
             parser.format = trf!(
                 "{name} · 区切り {sep}",
@@ -435,6 +466,7 @@ fn read_impl(
                     "无法读取文件。",
                     "파일을 읽을 수 없습니다."
                 ))?;
+                digest.update(&bytes[..n]);
             }
         }
     }
@@ -457,7 +489,16 @@ fn read_impl(
             "지정한 머리글 행을 찾을 수 없습니다."
         )
     );
-    Ok(())
+    Ok(Source {
+        path: path.to_path_buf(),
+        sha256: hex::encode(digest.finish()),
+        encoding: name.into(),
+        bom,
+        delimiter: parser.delimiter,
+        header: parser.header_line,
+        line: None,
+        column: None,
+    })
 }
 
 #[cfg(test)]

@@ -6,6 +6,14 @@ type Request = (u64, u64, Vec<Mapping>, Vec<Mapping>);
 
 const PURPLE: Color32 = Color32::from_rgb(102, 54, 166);
 
+fn accent(ui: &Ui) -> Color32 {
+    if ui.visuals().dark_mode {
+        ui.visuals().selection.stroke.color
+    } else {
+        PURPLE
+    }
+}
+
 #[derive(Default)]
 pub struct CompareUi {
     pair: Option<(u64, u64)>,
@@ -100,7 +108,7 @@ impl CompareUi {
         }
         let mut cancel = false;
         let mut submit = false;
-        let modal = egui::Modal::new(egui::Id::new("seere_compare"))
+        let modal = egui::Modal::new(egui::Id::new(("seere_compare", ctx.viewport_id())))
             .frame(egui::Frame::popup(&ctx.style()).inner_margin(18))
             .show(ctx, |ui| {
                 let screen = ctx.screen_rect();
@@ -114,7 +122,7 @@ impl CompareUi {
                         "汇总比较",
                         "집계 비교"
                     ))
-                    .color(PURPLE),
+                    .color(accent(ui)),
                 );
                 ui.label(tr!(
                     "各表で現在抽出している全行を集計します。差は「右 − 左」です。",
@@ -190,7 +198,14 @@ impl CompareUi {
                 ui.separator();
                 let check = self.validate(tables[left].2.len(), tables[right].2.len());
                 if let Err(reason) = check {
-                    ui.colored_label(Color32::from_rgb(160, 46, 52), reason);
+                    ui.colored_label(
+                        if ui.visuals().dark_mode {
+                            ui.visuals().error_fg_color
+                        } else {
+                            Color32::from_rgb(160, 46, 52)
+                        },
+                        reason,
+                    );
                 }
                 ui.horizontal(|ui| {
                     let start = egui::Button::new(
@@ -286,7 +301,7 @@ fn mapping_section(
             .add_enabled(
                 allow,
                 egui::Button::new(
-                    RichText::new(tr!("＋ 追加", "+ Add", "＋ 添加", "＋ 추가")).color(PURPLE),
+                    RichText::new(tr!("＋ 追加", "+ Add", "＋ 添加", "＋ 추가")).color(accent(ui)),
                 ),
             )
             .clicked()

@@ -31,7 +31,8 @@
       <a href="zh-CN.html">← seere 首页</a>
       <h1>seere <span>使用指南</span></h1>
       <p>先打开库存表，查看入库数量。然后比较两个列顺序不同的 CSV 文件，找出有差异的行。点击截图即可放大。</p>
-      <p>seere 默认使用电脑的系统语言。你可以在应用顶部的“<span lang="en">Language</span>”菜单中选择简体中文、日语、英语或韩语。应用会记住你的选择。如果有打开的标签页，关闭所有标签页或重启应用后，新设置就会生效。本指南使用简体中文的按钮名称。截图以日语界面为例，练习文件中的列名也保留日文原名。</p>
+      <p>seere 默认使用电脑的系统语言。你可以点击右上角的齿轮，在“<span lang="en">Language</span>”菜单中选择简体中文、日语、英语或韩语。应用会记住你的选择。如果有打开的标签页，关闭所有标签页或重启应用后，新设置就会生效。本指南使用简体中文的按钮名称。截图以日语界面为例，练习文件中的列名也保留日文原名。</p>
+      <p>截图来自旧版。按 F10 打开菜单，用方向键选择命令，按 Enter 执行或按 Esc 关闭菜单。选择<strong>窗口 → 在新窗口中打开此表</strong>（Ctrl+Shift+N），即可在两个窗口中分别筛选同一张表。要汇总比较，请在同一窗口中打开两张表。</p>
       <div class="samples">
         <strong>练习文件</strong>
         <a href="examples/multiple-tables.tsv" download>multiple-tables.tsv ↓</a>
@@ -51,7 +52,7 @@
       <article>
         <section id="open">
           <h2>打开表格</h2>
-          <p>把 <code>multiple-tables.tsv</code> 拖入窗口，或点击 <strong>打开文件</strong>选择文件。预览结束后，选择 <strong>表1</strong>。在 8 行数据下方，可以看到入库总数为 239，出库总数为 109。</p>
+          <p>把 <code>multiple-tables.tsv</code> 拖入窗口，或点击 <strong>文件 → 打开文件</strong>选择文件。预览结束后，选择 <strong>表1</strong>。在 8 行数据下方，可以看到入库总数为 239，出库总数为 109。</p>
           <a class="preview" href="screens/tables.png">
             <img src="screens/tables.png" width="1220" height="780" alt="库存表中的表 1，列出了商品编号 001 至 008 的入库和出库数量，底部显示合计。">
             放大截图 <span aria-hidden="true">↗</span>
@@ -74,12 +75,12 @@
           <details>
             <summary>组合多个筛选条件，按多列排序</summary>
             <p>在同一列输入 <code>y</code>，点击 <strong>以 OR 添加</strong>，即可看到包含 x 或 y 的 4 行数据。点击 <strong>替换</strong>或按 Enter 键可覆盖该列的全部条件。如果再为另一列设置条件，只有同时满足两列条件的行才会保留。</p>
-            <p>选中一列，点击 <strong>升序</strong>或 <strong>降序</strong>。按住 Shift 键选择下一列的排序方式，就能对第一列中值相同的行进一步排序。点击 <strong>原始顺序</strong>即可恢复。</p>
+            <p>选中一列，点击 <strong>数据 → 升序</strong>或 <strong>数据 → 降序</strong>。按住 Shift 键选择下一列的排序方式，就能对第一列中值相同的行进一步排序。点击 <strong>原始顺序</strong>即可恢复。</p>
           </details>
         </section>
         <section id="values">
           <h2>统计每个值的出现次数</h2>
-          <p>在 <code>right.csv</code> 中点击 <strong>清除列筛选</strong>，恢复显示全部 4 行。选中 <strong lang="ja">ラベル</strong>（标签）列，勾选 <strong>唯一值数</strong>，查看除空白外共有多少种值。点击 <strong>值列表</strong>，即可在新标签页中查看每个值及其出现次数。</p>
+          <p>在 <code>right.csv</code> 中点击 <strong>清除列筛选</strong>，恢复显示全部 4 行。选中 <strong lang="ja">ラベル</strong>（标签）列，勾选 <strong>唯一值数</strong>，查看除空白外共有多少种值。点击 <strong>数据 → 值列表</strong>，即可在新标签页中查看每个值及其出现次数。</p>
           <a class="preview" href="screens/values.png">
             <img src="screens/values.png" width="1220" height="780" loading="lazy" alt="标签列表中，p 和 q 各出现 2 次。">
             放大截图 <span aria-hidden="true">↗</span>
@@ -88,7 +89,7 @@
         </section>
         <section id="compare">
           <h2>设置两张表的列对应关系</h2>
-          <p>返回 <code>left.csv</code> 标签页，点击 <strong>汇总比较</strong>。比较时会沿用各表的筛选条件。请选择原始表格，左侧选 <code>left.csv</code>（3 行），右侧选 <code>right.csv</code>（4 行）。如果左右顺序颠倒，请点击 <strong>交换</strong>。</p>
+          <p>返回 <code>left.csv</code> 标签页，点击 <strong>数据 → 汇总比较</strong>。比较时会沿用各表的筛选条件。请选择原始表格，左侧选 <code>left.csv</code>（3 行），右侧选 <code>right.csv</code>（4 行）。如果左右顺序颠倒，请点击 <strong>交换</strong>。</p>
           <p>在 <strong>分组列</strong>和 <strong>汇总项</strong>中分别点击 <strong>＋ 添加</strong>，各设 3 对列。下表中，前 3 对列保持为文本，后 3 对列按表中所示选择汇总方式。</p>
           <table>
             <thead><tr><th>左侧</th><th>右侧</th><th>用途</th></tr></thead>
@@ -119,7 +120,7 @@
         <section id="export">
           <h2>复制数据或另存为新文件</h2>
           <p>如果只需要部分单元格，拖动鼠标选中范围，在 Windows 上按 Ctrl+C，在 Mac 上按 Command+C。同时按住 Shift 键可以连同表头一起复制。</p>
-          <p>要保存整张表格，请在相应的标签页点击 <strong>导出</strong>。无论当前选中了哪些单元格，都会按当前顺序导出所有页面中符合条件的行，包含所有列。请核对行数和列数。</p>
+          <p>要保存整张表格，请在相应的标签页点击 <strong>文件 → 导出</strong>。无论当前选中了哪些单元格，都会按当前顺序导出所有页面中符合条件的行，包含所有列。请核对行数和列数。</p>
           <a class="preview" href="screens/export.png">
             <img src="screens/export.png" width="1220" height="780" loading="lazy" alt="导出筛选结果的窗口，显示行数和列数、表头和 UTF-8 BOM 选项，以及保存为 CSV 或 TSV 的按钮。">
             放大截图 <span aria-hidden="true">↗</span>

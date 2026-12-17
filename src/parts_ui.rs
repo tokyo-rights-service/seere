@@ -7,9 +7,35 @@ use crate::{
 use eframe::egui::{self, Button, Color32, DragValue, RichText, Ui};
 
 const PLUM: Color32 = Color32::from_rgb(112, 60, 106);
-const GRAY: Color32 = Color32::from_rgb(104, 97, 122);
-const AMBER: Color32 = Color32::from_rgb(147, 79, 15);
-const ERROR: Color32 = Color32::from_rgb(160, 45, 63);
+
+fn accent(ui: &Ui) -> Color32 {
+    if ui.visuals().dark_mode {
+        ui.visuals().selection.stroke.color
+    } else {
+        PLUM
+    }
+}
+fn muted(ui: &Ui) -> Color32 {
+    if ui.visuals().dark_mode {
+        Color32::from_rgb(194, 185, 211)
+    } else {
+        Color32::from_rgb(104, 97, 122)
+    }
+}
+fn amber(ui: &Ui) -> Color32 {
+    if ui.visuals().dark_mode {
+        ui.visuals().warn_fg_color
+    } else {
+        Color32::from_rgb(147, 79, 15)
+    }
+}
+fn error_color(ui: &Ui) -> Color32 {
+    if ui.visuals().dark_mode {
+        ui.visuals().error_fg_color
+    } else {
+        Color32::from_rgb(160, 45, 63)
+    }
+}
 
 #[derive(Debug)]
 pub enum Action {
@@ -171,7 +197,7 @@ fn range_inputs(ui: &mut Ui, draft: &mut Part, all: &Part) {
             draft.last = all.last;
         }
         ui.colored_label(
-            GRAY,
+            muted(ui),
             trf!(
                 "{}〜{} 列",
                 "Columns {}–{}",
@@ -191,7 +217,7 @@ fn range_inputs(ui: &mut Ui, draft: &mut Part, all: &Part) {
                 .suffix(tr!(" 行", " rows", " 行", "행")),
         );
         ui.colored_label(
-            GRAY,
+            muted(ui),
             tr!(
                 "0 で見出しなし。空行は数えません。",
                 "Use 0 for no headers. Empty rows are skipped.",
@@ -231,7 +257,7 @@ fn range_inputs(ui: &mut Ui, draft: &mut Part, all: &Part) {
         }
     });
     ui.colored_label(
-        GRAY,
+        muted(ui),
         tr!(
             "数字をクリックすると直接入力できます。",
             "Click a number to edit it directly.",
@@ -251,7 +277,7 @@ fn preview_grid(ui: &mut Ui, preview: &Projection) {
             preview.total
         ));
         ui.colored_label(
-            GRAY,
+            muted(ui),
             trf!(
                 "見出し {} 行 ・ 対象外 {} 行",
                 "Header rows {} · Excluded rows {}",
@@ -263,7 +289,7 @@ fn preview_grid(ui: &mut Ui, preview: &Projection) {
         );
     });
     ui.colored_label(
-        GRAY,
+        muted(ui),
         tr!(
             "範囲の先頭を表示（最大 4 行 × 8 列）",
             "Preview of the first 4 rows and 8 columns",
@@ -283,7 +309,7 @@ fn preview_grid(ui: &mut Ui, preview: &Projection) {
                             if r == 0 {
                                 ui.strong(cell);
                             } else if c == 0 {
-                                ui.colored_label(GRAY, cell);
+                                ui.colored_label(muted(ui), cell);
                             } else {
                                 ui.label(cell);
                             }
@@ -418,7 +444,7 @@ impl PartsUi {
                                 "표 선택 ({data})"
                             )
                         };
-                        action = self.picker(ui, parts, active, true, &text, PLUM);
+                        action = self.picker(ui, parts, active, true, &text, accent(ui));
                     } else {
                         for (i, p) in parts
                             .iter()
@@ -428,7 +454,7 @@ impl PartsUi {
                             if ui
                                 .selectable_label(
                                     active == i,
-                                    RichText::new(self.chip(i, p)).color(PLUM),
+                                    RichText::new(self.chip(i, p)).color(accent(ui)),
                                 )
                                 .on_hover_text(trf!(
                                     "{}　{}　見出し {} 行",
@@ -463,7 +489,7 @@ impl PartsUi {
                             active,
                             false,
                             &text,
-                            if suspects > 0 { AMBER } else { GRAY },
+                            if suspects > 0 { amber(ui) } else { muted(ui) },
                         ) {
                             action = Some(choice);
                         }
@@ -521,11 +547,11 @@ impl PartsUi {
                     self.confirm = None;
                 }
                 if !simple {
-                    ui.colored_label(GRAY, location(current));
+                    ui.colored_label(muted(ui), location(current));
                 }
                 if suspects > 0 {
                     ui.colored_label(
-                        AMBER,
+                        amber(ui),
                         trf!(
                             "要確認 {suspects}件",
                             "Review ({suspects})",
@@ -595,9 +621,9 @@ impl PartsUi {
                     }
                     any = true;
                     let text = RichText::new(title).color(if p.kind == Kind::Suspect {
-                        AMBER
+                        amber(ui)
                     } else {
-                        PLUM
+                        accent(ui)
                     });
                     if ui
                         .selectable_label(active == i, text)
@@ -674,7 +700,7 @@ impl PartsUi {
                     "Edit table range",
                     "编辑表格范围",
                     "표 범위 편집"
-                )).color(PLUM));
+                )).color(accent(ui)));
                 ui.separator();
                 if let Some(confirm) = &self.confirm {
                     let removing = matches!(confirm, Action::Remove(_));
@@ -740,7 +766,7 @@ impl PartsUi {
                             )
                         };
                         if ui
-                            .add_enabled(!busy, Button::new(RichText::new(text).color(ERROR)))
+                            .add_enabled(!busy, Button::new(RichText::new(text).color(error_color(ui))))
                             .clicked()
                         {
                             action = self.confirm.take();
@@ -771,7 +797,7 @@ impl PartsUi {
                                     .desired_width(215.)
                                     .char_limit(60),
                             );
-                            ui.colored_label(GRAY, trf!("全体　{}", "Full view   {}", "全部　{}", "전체   {}", location(all)));
+                            ui.colored_label(muted(ui), trf!("全体　{}", "Full view   {}", "全部　{}", "전체   {}", location(all)));
                         });
                         ui.add_space(4.);
                         let previous = draft.clone();
@@ -789,7 +815,7 @@ impl PartsUi {
                             .count();
                         if overlaps > 1 {
                             ui.colored_label(
-                                AMBER,
+                                amber(ui),
                                 tr!(
                                     "複数の範囲が含まれます。途中の見出しや集計行もデータになります。",
                                     "This spans multiple ranges. Intermediate headers and summary rows will count as data.",
@@ -803,7 +829,7 @@ impl PartsUi {
                             preview_grid(ui, preview);
                             if preview.total == 0 {
                                 ui.colored_label(
-                                    ERROR,
+                                    error_color(ui),
                                     tr!(
                                         "明細が 1 行以上ある範囲を指定してください。",
                                         "Select a range with at least one data row.",
@@ -813,9 +839,9 @@ impl PartsUi {
                                 );
                             }
                         } else if let Some(error) = &self.error {
-                            ui.colored_label(ERROR, error);
+                            ui.colored_label(error_color(ui), error);
                         } else if validation(draft, all).is_ok() {
-                            ui.colored_label(GRAY, tr!(
+                            ui.colored_label(muted(ui), tr!(
                                 "プレビューを取得中…",
                                 "Loading preview…",
                                 "正在加载预览…",
@@ -858,7 +884,7 @@ impl PartsUi {
                     }
                 });
                 if let Err(message) = valid {
-                    ui.colored_label(ERROR, message);
+                    ui.colored_label(error_color(ui), message);
                 }
                 ui.horizontal_wrapped(|ui| {
                     if ui
@@ -885,7 +911,7 @@ impl PartsUi {
                         "취소"
                     )).clicked();
                     if valid.is_ok() {
-                        ui.colored_label(PLUM, location(draft));
+                        ui.colored_label(accent(ui), location(draft));
                     }
                 });
             });

@@ -1,3 +1,11 @@
+mod chrome;
+mod icons;
+mod sidebar;
+mod windows;
+use std::rc::Rc;
+pub use windows::Desktop;
+use windows::Shared;
+mod nisaba;
 mod tables;
 use crate::headings::Headings;
 use crate::i18n::{self, Language, Languages};
@@ -82,6 +90,7 @@ fn setup_fonts(ctx: &Context) {
 
 fn setup(ctx: &Context) {
     setup_fonts(ctx);
+    ctx.set_theme(egui::Theme::Light);
     let mut s = (*ctx.style()).clone();
     s.visuals = egui::Visuals::light();
     s.visuals.panel_fill = Color32::WHITE;
@@ -99,7 +108,32 @@ fn setup(ctx: &Context) {
     s.spacing.interact_size.y = 27.;
     s.spacing.button_padding = egui::vec2(10., 5.);
     s.spacing.item_spacing = egui::vec2(7., 7.);
-    ctx.set_style(s);
+    let mut dark = s.clone();
+    let d = &mut dark.visuals;
+    *d = egui::Visuals::dark();
+    d.panel_fill = Color32::from_rgb(31, 27, 39);
+    d.widgets.noninteractive.fg_stroke.color = Color32::from_rgb(222, 216, 232);
+    d.widgets.inactive.fg_stroke.color = Color32::from_rgb(224, 217, 235);
+    d.widgets.inactive.weak_bg_fill = Color32::from_rgb(54, 48, 63);
+    d.window_fill = Color32::from_rgb(41, 36, 50);
+    d.extreme_bg_color = Color32::from_rgb(24, 21, 31);
+    d.selection.bg_fill = Color32::from_rgb(77, 53, 98);
+    d.selection.stroke = egui::Stroke::new(1_f32, Color32::from_rgb(222, 180, 255));
+    d.widgets.hovered.weak_bg_fill = d.selection.bg_fill;
+    d.widgets.hovered.bg_stroke = d.selection.stroke;
+    ctx.set_style_of(egui::Theme::Dark, dark);
+    ctx.set_style_of(egui::Theme::Light, s);
+}
+
+fn accent(ui: &Ui) -> Color32 {
+    ui.visuals().selection.stroke.color
+}
+fn muted(ui: &Ui) -> Color32 {
+    if ui.visuals().dark_mode {
+        Color32::from_rgb(190, 181, 205)
+    } else {
+        GRAY
+    }
 }
 
 type Origins = Vec<(String, Snapshot, Vec<(usize, bool)>)>;
@@ -130,6 +164,9 @@ struct Tab {
     term: String,
     jump: usize,
     origins: Origins,
+    changed: Option<String>,
+    temporary: bool,
+    focus_filter: bool,
 }
 fn protected_sources(tabs: &[Tab]) -> Vec<PathBuf> {
     let mut paths = std::collections::BTreeSet::new();
@@ -171,6 +208,9 @@ impl Tab {
             term: String::new(),
             jump: 1,
             origins: vec![],
+            changed: None,
+            temporary: false,
+            focus_filter: false,
         }
     }
     fn run(&mut self, queue: &Queue, ctx: &Context, task: Task) {
@@ -183,6 +223,7 @@ impl Tab {
         if self.inputs.is_empty() {
             self.inputs = match &task {
                 Task::Import(p, _) => vec![p.clone()],
+                Task::Transfer(_) => unreachable!("a transfer has its own pending result"),
                 Task::Region(t, _) | Task::Inspect(t, _) | Task::Locate(t, _) => t.source.clone(),
                 Task::Compare(a, b, ..) => a
                     .table
@@ -324,7 +365,7 @@ impl Tab {
                         &self.opts.encoding
                     })
                     .show_ui(ui, |ui| {
-                        for e in ["", "UTF-8", "CP932", "UTF-16LE", "UTF-16BE"] {
+                        for e in ["", "UTF-8", "CP932", "EUC-JP", "UTF-16LE", "UTF-16BE"] {
                             ui.selectable_value(
                                 &mut self.opts.encoding,
                                 e.into(),
@@ -509,6 +550,24 @@ fn filter_chips(ui: &mut Ui, names: &[String], cols: &mut [Column]) -> bool {
     changed
 }
 
+fn values_action(s: &Snapshot, i: usize) -> Action {
+    Action::New(
+        trf!(
+            "一覧 · {}",
+            "Values · {}",
+            "值列表 · {}",
+            "값 목록 · {}",
+            s.table.names[i]
+        ),
+        Box::new(Task::Unique(s.clone(), i)),
+        vec![(
+            tr!("該当行", "Matching rows", "匹配行", "일치하는 행").into(),
+            s.clone(),
+            vec![(i, s.view.cols[i].numeric)],
+        )],
+    )
+}
+
 fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
     let mut a = None;
     let mut v = s.view.clone();
@@ -536,10 +595,11 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
                 "列 {position}",
                 "열 {position}"
             ))
-            .color(GRAY),
+            .color(muted(ui)),
         );
         ui.add(
-            egui::Label::new(RichText::new(&s.table.names[i]).strong().color(PURPLE)).truncate(),
+            egui::Label::new(RichText::new(&s.table.names[i]).strong().color(accent(ui)))
+                .truncate(),
         )
         .on_hover_text(&s.table.names[i]);
         let c = &mut v.cols[i];
@@ -579,49 +639,6 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
         {
             change = true;
         }
-        if ui
-            .button(tr!("値の一覧", "List values", "值列表", "값 목록"))
-            .clicked()
-        {
-            a = Some(Action::New(
-                trf!(
-                    "一覧 · {}",
-                    "Values · {}",
-                    "值列表 · {}",
-                    "값 목록 · {}",
-                    s.table.names[i]
-                ),
-                Box::new(Task::Unique(s.clone(), i)),
-                vec![(
-                    tr!("該当行", "Matching rows", "匹配行", "일치하는 행").into(),
-                    s.clone(),
-                    vec![(i, c.numeric)],
-                )],
-            ));
-        }
-        ui.separator();
-        for (desc, label) in [
-            (false, tr!("昇順", "Ascending", "升序", "오름차순")),
-            (true, tr!("降順", "Descending", "降序", "내림차순")),
-        ] {
-            if ui
-                .selectable_label(v.order.contains(&(i, desc)), label)
-                .on_hover_text(tr!(
-                    "Shift を押しながら追加で複数列順",
-                    "Hold Shift to add a column to the sort order",
-                    "按住 Shift 添加排序列",
-                    "Shift 키를 누른 채 정렬할 열을 추가합니다"
-                ))
-                .clicked()
-            {
-                if !ui.input(|i| i.modifiers.shift) {
-                    v.order.clear();
-                }
-                v.order.retain(|p| p.0 != i);
-                v.order.push((i, desc));
-                change = true;
-            }
-        }
         if !v.order.is_empty()
             && ui
                 .button(tr!("元の順序", "Original order", "原始顺序", "원래 순서"))
@@ -629,17 +646,6 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
         {
             v.order.clear();
             change = true;
-        }
-        if ui
-            .button(tr!(
-                "表示中の表を複製",
-                "Duplicate table",
-                "复制当前表格",
-                "표 복제"
-            ))
-            .clicked()
-        {
-            a = Some(Action::Duplicate);
         }
     });
     let has_filters = s.view.cols.iter().any(|c| !c.filters.is_empty());
@@ -659,7 +665,15 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
                     ui.selectable_value(&mut tab.op, op, op.label());
                 }
             });
+        if tab.focus_filter && matches!(tab.op, Op::Empty | Op::Filled | Op::Invalid) {
+            tab.op = if c.numeric { Op::Equal } else { Op::Contains };
+        }
         let needs_value = !matches!(tab.op, Op::Empty | Op::Filled | Op::Invalid);
+        if std::mem::take(&mut tab.focus_filter) {
+            let id = ui.make_persistent_id("filter_term");
+            ui.memory_mut(|m| m.request_focus(id));
+            ui.scroll_to_cursor(Some(egui::Align::Center));
+        }
         let enter = needs_value && filter_term(ui, &mut tab.term);
         let value = if needs_value { tab.term.as_str() } else { "" };
         let valid = !needs_value || !value.is_empty();
@@ -733,7 +747,7 @@ fn controls(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
                 "所选组的明细",
                 "선택한 그룹의 상세 내역"
             ))
-            .color(PURPLE),
+            .color(accent(ui)),
         );
     }
     if change {
@@ -758,7 +772,7 @@ fn pager(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
                 s.table.total
             ))
             .strong()
-            .color(PURPLE),
+            .color(accent(ui)),
         );
         ui.separator();
         ui.label(trf!(
@@ -786,7 +800,13 @@ fn pager(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
         } else {
             tr!("全件", "All rows", "全部行", "전체 행")
         });
-        ui.separator();
+        if ui.available_rect_before_wrap().width() < 465. {
+            ui.end_row();
+            ui.spacing_mut().item_spacing.x = 4.;
+            ui.spacing_mut().button_padding.x = 7.;
+        } else {
+            ui.separator();
+        }
         if ui
             .add_enabled(next > 1, Button::new(tr!("先頭", "First", "首页", "처음")))
             .clicked()
@@ -825,6 +845,9 @@ fn pager(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
         {
             next = pages;
         }
+        if ui.available_rect_before_wrap().width() < 130. {
+            ui.end_row();
+        }
         ComboBox::from_id_salt("page_size")
             .width(122.)
             .selected_text(trf!(
@@ -852,13 +875,15 @@ fn pager(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
     (v.page != s.view.page || v.size != s.view.size).then_some(Action::Change(v))
 }
 pub struct App {
-    languages: Languages,
-    updates: update_ui::Updates,
+    link: nisaba::Link,
+    viewport: egui::ViewportId,
+    chrome: chrome::Chrome,
+    spawn: Option<Tab>,
     artwork: Option<egui::TextureHandle>,
     tabs: Vec<Tab>,
     active: u64,
     seq: u64,
-    queue: Queue,
+    queue: Rc<Queue>,
     compare: CompareUi,
     comparing: bool,
     saving: bool,
@@ -868,11 +893,12 @@ pub struct App {
     open_by_path: bool,
 }
 impl App {
-    pub fn new(ctx: &Context, queue: Queue, files: Vec<PathBuf>, languages: Languages) -> Self {
-        setup(ctx);
-        let mut app = Self {
-            languages,
-            updates: update_ui::Updates::new(ctx),
+    fn new(queue: Rc<Queue>, link: nisaba::Link, viewport: egui::ViewportId) -> Self {
+        Self {
+            link,
+            viewport,
+            chrome: Default::default(),
+            spawn: None,
             artwork: None,
             tabs: vec![],
             active: 0,
@@ -885,11 +911,7 @@ impl App {
             bom: false,
             path_edit: String::new(),
             open_by_path: false,
-        };
-        for path in files {
-            app.open(ctx, path, ImportOptions::default());
         }
-        app
     }
     fn open(&mut self, ctx: &Context, path: PathBuf, opts: ImportOptions) {
         self.seq += 1;
@@ -932,7 +954,7 @@ impl App {
             self.open_by_path = true;
         }
     }
-    fn dialogs(&mut self, ctx: &Context) {
+    fn dialogs(&mut self, ctx: &Context, protected: Vec<PathBuf>) {
         if self.open_by_path {
             let mut path = None;
             egui::Window::new(tr!(
@@ -941,6 +963,7 @@ impl App {
                 "从路径打开",
                 "경로로 열기"
             ))
+            .id(self.viewport.0.with("path"))
             .open(&mut self.open_by_path)
             .resizable(false)
             .show(ctx, |ui| {
@@ -1025,7 +1048,7 @@ impl App {
             };
             let mut save = None;
             let scope = t.scope_label();
-            egui::Modal::new("export".into()).show(ctx, |ui| {
+            egui::Modal::new(self.viewport.0.with("export")).show(ctx, |ui| {
                 ui.heading(tr!(
                     "抽出結果を出力",
                     "Export matching rows",
@@ -1129,7 +1152,7 @@ impl App {
             });
             if let Some(p) = save {
                 let mut snapshot = snapshot.clone();
-                snapshot.table.source = protected_sources(&self.tabs);
+                snapshot.table.source = protected;
                 let t = &mut self.tabs[idx];
                 t.run(
                     &self.queue,
@@ -1142,249 +1165,143 @@ impl App {
     }
 }
 
-impl eframe::App for App {
-    fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
-        for t in &mut self.tabs {
-            t.poll();
-        }
-        let shortcuts = !self.updates.visible() && !self.tabs.iter().any(|t| t.tables.ui.visible());
-        let mut picker =
-            shortcuts && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::O));
-        let mut close = (shortcuts
-            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::W)))
-        .then_some(self.active);
-        for f in ctx.input(|i| i.raw.dropped_files.clone()) {
-            if let Some(path) = f.path {
-                self.open(ctx, path, ImportOptions::default());
+impl App {
+    fn show(&mut self, ctx: &Context, shared: &mut Shared) {
+        let mut picker = false;
+        if !self.saving && !self.comparing && !self.tabs.iter().any(|t| t.tables.ui.visible()) {
+            for f in ctx.input(|i| i.raw.dropped_files.clone()) {
+                if let Some(path) = f.path {
+                    self.open(ctx, path, ImportOptions::default());
+                }
             }
         }
-        let can_compare = self
-            .tabs
-            .iter()
-            .flat_map(|t| std::iter::once(t).chain(&t.siblings))
-            .map(Tab::comparable)
-            .sum::<usize>()
-            >= 2;
-        egui::TopBottomPanel::top("header").show(ctx, |ui| {
-            ui.add_space(5.);
-            ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("seere").size(28.).strong().color(PURPLE));
-                ui.add_space(18.);
-                picker |= ui
-                    .add(primary(tr!(
-                        "ファイルを開く",
-                        "Open files",
-                        "打开文件",
-                        "파일 열기"
-                    )))
-                    .clicked();
-                if ui
-                    .button(tr!("パス指定", "Enter a path", "输入路径", "경로 입력"))
-                    .clicked()
-                {
-                    self.open_by_path = true;
-                }
-                if ui
-                    .add_enabled(
-                        can_compare,
-                        Button::new(tr!(
-                            "集計して比較",
-                            "Compare totals",
-                            "汇总比较",
-                            "집계 비교"
-                        )),
-                    )
-                    .on_disabled_hover_text(tr!(
-                        "読み込み済みの表が2つ必要です",
-                        "Load two tables to compare them",
-                        "需要先加载两个表格",
-                        "비교하려면 표 두 개를 불러오세요"
-                    ))
-                    .clicked()
-                {
-                    self.comparing = true;
-                }
-                if ui
-                    .add_enabled(
-                        self.index().is_some_and(|i| {
-                            self.tabs[i].current.is_some() && self.tabs[i].pending.is_none()
-                        }),
-                        Button::new(tr!("出力", "Export", "导出", "내보내기")),
-                    )
-                    .clicked()
-                {
-                    self.saving = true;
-                }
-                ui.add_space((ui.available_rect_before_wrap().width() - 286.).max(0.));
-                ui.label(
-                    RichText::new(tr!("読み取り専用", "Read-only", "只读", "읽기 전용"))
-                        .color(GRAY)
-                        .size(12.),
-                );
-                self.languages.menu(ui);
-                self.updates.header(ui);
-            });
-            if self.languages.apply(self.tabs.is_empty()) {
-                setup_fonts(ctx);
-                ctx.request_repaint();
-            }
-            self.languages.notice(ui);
-            ui.add_space(4.);
-            if !self.tabs.is_empty() {
-                egui::ScrollArea::horizontal()
-                    .id_salt("tabs")
-                    .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            for t in &self.tabs {
-                                ui.push_id(t.id, |ui| {
-                                    ui.horizontal(|ui| {
-                                        if t.pending.is_some() {
-                                            ui.spinner();
-                                        }
-                                        let selected = t.id == self.active;
-                                        let text = RichText::new(&t.title).color(if selected {
-                                            PURPLE
-                                        } else {
-                                            GRAY
-                                        });
-                                        let response =
-                                            ui.add(Button::new(text).fill(if selected {
-                                                TINT
-                                            } else {
-                                                Color32::WHITE
-                                            }));
-                                        if response.clicked() {
-                                            self.active = t.id;
-                                        }
-                                        if response.middle_clicked()
-                                            || ui.small_button("×").clicked()
-                                        {
-                                            close = Some(t.id);
-                                        }
-                                        if let Some(p) = &t.path {
-                                            response.on_hover_text(p.display().to_string());
-                                        }
-                                    })
-                                });
-                                ui.separator();
-                            }
-                        })
-                    });
-            }
-        });
-        if let Some(id) = close
-            && let Some(i) = self.tabs.iter().position(|t| t.id == id)
+        if self.tabs.is_empty()
+            && self.viewport == egui::ViewportId::ROOT
+            && !shared.updates.visible()
         {
-            self.tabs.remove(i);
-            if id == self.active {
-                self.active = self
-                    .tabs
-                    .get(i)
-                    .or_else(|| self.tabs.last())
-                    .map_or(0, |t| t.id);
+            shared.updates.welcome(ctx);
+            if shared.updates.visible() {
+                shared.about = self.viewport;
             }
         }
-        if self.tabs.is_empty() {
-            self.updates.welcome(ctx);
-        }
-        let mut action = None;
+        let mut action = self.header(ctx, shared);
         if let Some(idx) = self.index() {
             let t = &mut self.tabs[idx];
-            let ready = t.pending.is_none();
+            let ready = t.pending.is_none() && !self.link.locked(t.id);
             let key = (t.id, t.table_key());
             if let Some(s) = t.current.clone() {
-                egui::TopBottomPanel::bottom("page").show(ctx, |ui| {
+                egui::TopBottomPanel::bottom(self.viewport.0.with("page")).show(ctx, |ui| {
                     ui.add_enabled_ui(ready, |ui| {
-                        action = pager(t, ui, &s.clone());
+                        if let Some(a) = pager(t, ui, &s) {
+                            action = Some(a);
+                        }
                     });
                 });
             }
             egui::CentralPanel::default().show(ctx, |ui| {
-                ui.push_id(key, |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        if t.path.is_some()
-                            && ui
-                                .add_enabled(
-                                    ready,
-                                    Button::new(tr!(
-                                        "読込設定",
-                                        "Import settings",
-                                        "导入设置",
-                                        "가져오기 설정"
-                                    )),
-                                )
-                                .clicked()
-                        {
-                            t.settings = !t.settings;
-                        }
-                        if t.sheets.len() > 1 {
-                            ui.add_enabled_ui(ready, |ui| {
-                                ComboBox::from_id_salt("current_sheet")
-                                    .selected_text(t.sheet.as_deref().unwrap_or(tr!(
-                                        "シート",
-                                        "Sheet",
-                                        "工作表",
-                                        "시트"
-                                    )))
-                                    .show_ui(ui, |ui| {
-                                        for name in &t.sheets {
-                                            let active = t.sheet.as_ref() == Some(name);
-                                            if ui.selectable_label(active, name).clicked()
-                                                && !active
-                                            {
-                                                action = Some(Action::Sheet(name.clone()));
-                                            }
-                                        }
+                ui.push_id((self.viewport, key), |ui| {
+                    // Keep the four common control rows and the first data
+                    // rows visible together at the minimum window height.
+                    if ui.available_height() < 300. {
+                        ui.spacing_mut().item_spacing.y = 4.;
+                    }
+                    let max = (ui.available_height() - 143.).max(42.);
+                    egui::ScrollArea::vertical()
+                        .id_salt("controls")
+                        .min_scrolled_height(0.)
+                        .max_height(max)
+                        .auto_shrink([false, true])
+                        .show(ui, |ui| {
+                            ui.horizontal_wrapped(|ui| {
+                                if t.path.is_some()
+                                    && ui
+                                        .add_enabled(
+                                            ready,
+                                            Button::new(tr!(
+                                                "読込設定",
+                                                "Import settings",
+                                                "导入设置",
+                                                "가져오기 설정"
+                                            )),
+                                        )
+                                        .clicked()
+                                {
+                                    t.settings = !t.settings;
+                                }
+                                if t.sheets.len() > 1 {
+                                    ui.add_enabled_ui(ready, |ui| {
+                                        ComboBox::from_id_salt("current_sheet")
+                                            .selected_text(t.sheet.as_deref().unwrap_or(tr!(
+                                                "シート",
+                                                "Sheet",
+                                                "工作表",
+                                                "시트"
+                                            )))
+                                            .show_ui(ui, |ui| {
+                                                for name in &t.sheets {
+                                                    let active = t.sheet.as_ref() == Some(name);
+                                                    if ui.selectable_label(active, name).clicked()
+                                                        && !active
+                                                    {
+                                                        action = Some(Action::Sheet(name.clone()));
+                                                    }
+                                                }
+                                            });
                                     });
+                                }
+                                if ready && let Some(a) = t.original(ui) {
+                                    action = Some(a);
+                                }
+                                ui.label(RichText::new(&t.fmt).color(muted(ui)));
+                                if !t.status.is_empty() {
+                                    ui.label(RichText::new(&t.status).color(accent(ui)));
+                                }
+                                if let Some(job) = &t.pending {
+                                    ui.spinner();
+                                    if ui
+                                        .add_enabled(
+                                            !job.cancelled(),
+                                            Button::new(tr!("中止", "Stop", "停止", "중지")),
+                                        )
+                                        .clicked()
+                                    {
+                                        job.cancel();
+                                        t.status =
+                                            tr!("中止中", "Stopping", "正在停止", "중지 중").into();
+                                    }
+                                }
                             });
-                        }
-                        if ready && let Some(a) = t.original(ui) {
-                            action = Some(a);
-                        }
-                        ui.label(RichText::new(&t.fmt).color(GRAY));
-                        if !t.status.is_empty() {
-                            ui.label(RichText::new(&t.status).color(PURPLE));
-                        }
-                        if let Some(job) = &t.pending {
-                            ui.spinner();
-                            if ui
-                                .add_enabled(
-                                    !job.cancelled(),
-                                    Button::new(tr!("中止", "Stop", "停止", "중지")),
-                                )
-                                .clicked()
-                            {
-                                job.cancel();
-                                t.status = tr!("中止中", "Stopping", "正在停止", "중지 중").into();
+                            if !t.error.is_empty() {
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.colored_label(ui.visuals().error_fg_color, &t.error);
+                                    if ui
+                                        .small_button(tr!("閉じる", "Close", "关闭", "닫기"))
+                                        .clicked()
+                                    {
+                                        t.error.clear();
+                                    }
+                                });
                             }
-                        }
-                    });
-                    if !t.error.is_empty() {
-                        ui.horizontal_wrapped(|ui| {
-                            ui.colored_label(Color32::from_rgb(160, 45, 63), &t.error);
-                            if ui
-                                .small_button(tr!("閉じる", "Close", "关闭", "닫기"))
-                                .clicked()
-                            {
-                                t.error.clear();
+                            if t.settings && t.settings(ui) {
+                                action =
+                                    Some(Action::Reload(t.path.clone().unwrap(), t.opts.clone()));
                             }
-                        });
-                    }
-                    if t.settings && t.settings(ui) {
-                        action = Some(Action::Reload(t.path.clone().unwrap(), t.opts.clone()));
-                    }
-                    if let Some(a) = t.tables.show(ui, !ready, &self.queue) {
-                        action = Some(a);
-                    }
-                    let mut numeric = vec![];
-                    if let Some(s) = t.current.clone() {
-                        ui.add_enabled_ui(ready, |ui| {
-                            if let Some(a) = controls(t, ui, &s) {
+                            if let Some(a) = t.tables.show(ui, !ready, &self.queue) {
                                 action = Some(a);
                             }
+                            if let Some(s) = t.current.clone() {
+                                ui.add_enabled_ui(ready, |ui| {
+                                    if let Some(a) = controls(t, ui, &s) {
+                                        action = Some(a);
+                                    }
+                                });
+                            }
                         });
-                        numeric = s.view.cols.iter().map(|c| c.numeric).collect();
-                    }
+                    let numeric: Vec<_> = t
+                        .current
+                        .iter()
+                        .flat_map(|s| s.view.cols.iter().map(|c| c.numeric))
+                        .collect();
                     let headings = t.current.as_ref().map_or(
                         Headings {
                             names: &t.preview,
@@ -1427,7 +1344,13 @@ impl eframe::App for App {
             }
         } else {
             egui::CentralPanel::default()
-                .frame(egui::Frame::central_panel(&ctx.style()).fill(welcome::CREAM))
+                .frame(egui::Frame::central_panel(&ctx.style()).fill(
+                    if ctx.style().visuals.dark_mode {
+                        ctx.style().visuals.panel_fill
+                    } else {
+                        welcome::CREAM
+                    },
+                ))
                 .show(ctx, |ui| {
                     let artwork = self.artwork.get_or_insert_with(|| welcome::load(ctx));
                     picker |= welcome::show(ui, artwork);
@@ -1436,23 +1359,6 @@ impl eframe::App for App {
         if picker {
             self.open_picker(ctx);
         }
-        self.dialogs(ctx);
-        let (submitted, running) = self.queue.activity();
-        self.updates.show(
-            ctx,
-            update_ui::Work {
-                tabs: self.tabs.len(),
-                submitted,
-                busy: running
-                    || self.saving
-                    || self.comparing
-                    || self.open_by_path
-                    || self
-                        .tabs
-                        .iter()
-                        .any(|tab| tab.pending.is_some() || tab.tables.ui.visible()),
-            },
-        );
     }
 }
 #[cfg(test)]
@@ -1610,7 +1516,7 @@ mod tests {
             .from_path(&path)?;
         let names = expected.headers()?.clone();
         let ctx = Context::default();
-        let mut app = App::new(&ctx, Queue::start()?, vec![], Languages::new(None, lang));
+        let mut desktop = Desktop::new(&ctx, Queue::start()?, vec![], Languages::new(None, lang));
         let mut frame = eframe::Frame::_new_kittest();
         let mut input = egui::RawInput {
             dropped_files: vec![egui::DroppedFile {
@@ -1626,8 +1532,9 @@ mod tests {
                 egui::vec2(1220., 780.),
             ));
             let out = ctx.run(std::mem::take(&mut input), |ctx| {
-                app.update(ctx, &mut frame)
+                desktop.update(ctx, &mut frame)
             });
+            let app = &desktop.windows[0];
             let tab = &app.tabs[app.index().expect("active tab")];
             if tab.pending.is_none() {
                 anyhow::ensure!(tab.error.is_empty(), "{}", tab.error);
@@ -1639,6 +1546,7 @@ mod tests {
             );
             std::thread::sleep(Duration::from_millis(10));
         };
+        let app = &desktop.windows[0];
         let tab = &app.tabs[app.index().unwrap()];
         let snapshot = tab.current.as_ref().expect("imported table");
         let table = &snapshot.table;
@@ -1668,7 +1576,9 @@ mod tests {
             Language::Zh => ("打开文件", "应用", "导出"),
             Language::Ko => ("파일 열기", "적용", "내보내기"),
         };
-        for label in ["Language", open, apply, export] {
+        assert_eq!(chrome::Command::Open.title(), open);
+        assert_eq!(chrome::Command::Export.title(), export);
+        for label in [apply, chrome::Command::Nisaba.title()] {
             assert!(rendered(label), "missing {label}");
         }
         assert!(snapshot.view.cols.iter().all(|c| c.sum == c.numeric));

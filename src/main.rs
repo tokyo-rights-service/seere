@@ -1,7 +1,14 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 #[macro_use]
 mod i18n;
+mod bridge;
 mod delimited;
+
+fn bridge_hmac(key: &[u8], data: &[u8]) -> [u8; 32] {
+    let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, key);
+    ring::hmac::sign(&key, data).as_ref().try_into().unwrap()
+}
+
 mod engine;
 mod excel;
 mod export;
@@ -61,7 +68,7 @@ fn main() -> eframe::Result<()> {
                 height: 256,
             })
             .with_inner_size([1220., 780.])
-            .with_min_inner_size([760., 480.]),
+            .with_min_inner_size([500., 480.]),
         ..Default::default()
     };
     eframe::run_native(
@@ -69,7 +76,7 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(move |cc| {
             let queue = jobs::Queue::start()?;
-            Ok(Box::new(app::App::new(
+            Ok(Box::new(app::Desktop::new(
                 &cc.egui_ctx,
                 queue,
                 files,
