@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 
 const origin = "https://seere.rights.tokyo";
 const live = process.argv.includes("--live");
-const previewVersion = "0.1.5-preview.8";
+const previewVersion = "0.1.5-preview.9";
 const releases = "https://github.com/tokyo-rights-service/seere/releases";
 const previewUrl = releases + "/tag/v" + previewVersion;
 const installers = ["x64", "ARM64"].map(cpu => ({
@@ -28,6 +28,7 @@ const locales = {
     languages: ["日本語", "英語", "中国語（簡体字）", "韓国語"],
     labels: ["適用", "データ → 集計して比較"],
     sidebar: ["境界線を左右にドラッグ", "選んだ幅が復元"],
+    table: ["縦スクロールバー", "横スクロールバー", "タブ名の右の ×", "タブ列の右端の ×"],
     nisaba: ["ファイル → nisaba で開く", "nisaba の場所を指定…"],
   },
   en: {
@@ -35,6 +36,7 @@ const locales = {
     languages: ["Japanese", "English", "Simplified Chinese", "Korean"],
     labels: ["Apply", "Data → Compare totals"],
     sidebar: ["Drag the divider", "restores the width"],
+    table: ["vertical scrollbar", "horizontal scrollbar", "× next to a tab’s name", "× at the far right of the tab bar"],
     nisaba: ["File → Open in nisaba", "Locate nisaba…"],
   },
   ko: {
@@ -42,6 +44,7 @@ const locales = {
     languages: ["일본어", "영어", "중국어 간체", "한국어"],
     labels: ["적용", "데이터 → 집계 비교"],
     sidebar: ["경계선을 좌우로 드래그", "설정한 너비가 복원"],
+    table: ["세로 스크롤 막대", "가로 스크롤 막대", "탭 이름 오른쪽의 ×", "탭 표시줄 맨 오른쪽의 ×"],
     nisaba: ["파일 → nisaba에서 열기", "nisaba 위치 선택…"],
   },
   "zh-CN": {
@@ -49,6 +52,7 @@ const locales = {
     languages: ["日语", "英语", "简体中文", "韩语"],
     labels: ["应用", "数据 → 汇总比较"],
     sidebar: ["拖动侧栏和表格之间的分隔线", "恢复每个窗口各自的侧栏宽度"],
+    table: ["垂直滚动条", "水平滚动条", "标签页名称右侧的 ×", "标签栏最右侧的 ×"],
     nisaba: ["文件 → 在 nisaba 中打开", "选择 nisaba 的位置…"],
   },
 };
@@ -92,7 +96,7 @@ try {
     const text = await element.innerText();
     for (const phrase of phrases) assert.ok(text.includes(phrase), text);
   }
-  for (const [lang, { intro, languages, labels, sidebar, nisaba }] of Object.entries(locales)) {
+  for (const [lang, { intro, languages, labels, sidebar, table, nisaba }] of Object.entries(locales)) {
     const home = (lang === "ja" ? "index" : lang) + ".html";
     const path = lang === "ja" ? "" : lang;
     await page.goto(live ? origin + "/" + path : pathToFileURL("site/" + home).href);
@@ -143,6 +147,7 @@ try {
       assert.equal(await page.locator('nav a[lang="' + other + '"]').getAttribute("href"), guide(other) + ".html");
     }
     for (const summary of await page.locator("summary").all()) await summary.click();
+    await checkCopy("#open", ["Ctrl+W", ...table]);
     await checkCopy("#open", ["Ctrl+Shift+O", "Ctrl+B", ...sidebar, "nisaba.exe", ...nisaba]);
     await checkWidths();
     const topics = page.locator(".manual nav a");

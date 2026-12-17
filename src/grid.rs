@@ -414,15 +414,28 @@ impl Grid {
         // exact viewport used during this paint, not the next frame's offset.
         let area = ui
             .scope_builder(egui::UiBuilder::new().max_rect(body), |child| {
-                child.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+                child.spacing_mut().scroll = egui::style::ScrollStyle {
+                    bar_width: 10.,
+                    bar_inner_margin: 2.,
+                    bar_outer_margin: 2.,
+                    ..egui::style::ScrollStyle::solid()
+                };
+                // Solid bars use widget background fills for their thumbs.
+                // Give them contrast even when the pointer is outside the table.
+                let visuals = child.visuals_mut();
+                visuals.extreme_bg_color = colors.rule;
+                visuals.widgets.inactive.bg_fill = colors.muted;
+                visuals.widgets.hovered.bg_fill = colors.accent;
+                visuals.widgets.active.bg_fill = colors.accent;
                 egui::ScrollArea::both()
+                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
                     .auto_shrink([false, false])
                     .min_scrolled_width(0.0)
                     .min_scrolled_height(0.0)
                     .drag_to_scroll(false)
                     .scroll_offset(self.offset)
                     .show_viewport(child, |content, viewport| {
-                        content.set_min_size(size);
+                        content.set_min_size(size.max(viewport.size()));
                         let origin = content.max_rect().min;
                         let response = content.interact(
                             viewport.translate(origin.to_vec2()),
@@ -1044,6 +1057,53 @@ mod tests {
             assert!(marker.bottom() <= name.top());
             assert!(!marker.intersects(kind));
             assert!(!name.intersects(kind));
+        }
+    }
+
+    #[test]
+    fn both_scrollbars_are_visible_without_hover_even_when_rows_fit() {
+        for visuals in [egui::Visuals::light(), egui::Visuals::dark()] {
+            let ctx = egui::Context::default();
+            ctx.set_visuals(visuals);
+            for (cols, count) in [(1, 0), (1, 2), (12, 100)] {
+                let names = vec![String::new(); cols];
+                let rows: Vec<Row> = (1..=count).map(|n| (n, vec![])).collect();
+                let mut grid = Grid::default();
+                let input = egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(520., 300.))),
+                    ..Default::default()
+                };
+                let mut thumbs = Color32::TRANSPARENT;
+                let output = ctx.run(input, |ctx| {
+                    egui::CentralPanel::default()
+                        .frame(egui::Frame::NONE)
+                        .show(ctx, |ui| {
+                            thumbs = Colors::for_ui(ui).muted;
+                            grid.show(
+                                ui,
+                                Headings {
+                                    names: &names,
+                                    first: 1,
+                                    excel: false,
+                                },
+                                &rows,
+                                &[],
+                                &mut 0,
+                                &[],
+                            );
+                        });
+                });
+                // Sample the first part of each track, outside the data cells.
+                for point in [pos2(513., HEADER + 6.), pos2(GUTTER + 6., 293.)] {
+                    assert!(
+                        output.shapes.iter().any(|s| matches!(&s.shape,
+                        egui::Shape::Rect(r) if r.fill == thumbs && r.rect.contains(point)
+                            && s.clip_rect.contains(point))),
+                        "missing thumb at {point:?}"
+                    );
+                }
+                assert_eq!(grid.offset, Vec2::ZERO);
+            }
         }
     }
 

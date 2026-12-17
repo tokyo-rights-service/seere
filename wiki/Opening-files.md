@@ -2,6 +2,8 @@
 
 Drag one or more files into the window, choose **File → Open files** or use **File → Enter a path**. Each file opens in a separate tab. During **Preview**, the row count and column types are still provisional. Wait for import to finish before using totals, comparison or export. Use **Stop** to cancel a running job.
 
+The vertical scrollbar on the right and the horizontal scrollbar at the bottom of the table stay visible even when all the data fits. Drag a scrollbar to see more rows or columns. If the table shows totals, the horizontal scrollbar sits just above them.
+
 ## Choose a file from a folder
 
 Drop a folder into seere or choose **File → Add folder** (**Ctrl+Shift+O**). Press **Ctrl+B** to show or hide the sidebar. Click a folder to expand it and a file to open it.

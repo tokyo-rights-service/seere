@@ -692,6 +692,33 @@ fn tool(ui: &mut Ui, c: Command, enabled: bool, selected: bool, label: &str) -> 
     r.on_hover_text(text).clicked() && enabled
 }
 
+fn tab_close_button(ui: &mut Ui, rect: Rect, id: egui::Id, title: &str, enabled: bool) -> bool {
+    let mut color = muted(ui);
+    let clicked = if enabled {
+        let response = ui
+            .interact(rect, id, Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_ui(|ui| {
+                ui.label(trf!(
+                    "「{title}」を閉じる",
+                    "Close “{title}”",
+                    "关闭“{title}”",
+                    "‘{title}’ 닫기"
+                ));
+            });
+        if response.hovered() || response.has_focus() {
+            ui.painter().rect_filled(rect, 5., rule(ui).color);
+            color = accent(ui);
+        }
+        response.clicked() || response.middle_clicked()
+    } else {
+        color = color.gamma_multiply(0.42);
+        false
+    };
+    icons::paint(ui, rect.shrink(3.), Close.glyph(), color);
+    clicked
+}
+
 impl App {
     pub(super) fn header(&mut self, ctx: &Context, shared: &mut Shared) -> Option<Action> {
         self.chrome.narrow = ctx.screen_rect().width() < 720.;
@@ -1029,18 +1056,31 @@ impl App {
                                                 color,
                                             );
                                             job.wrap.max_rows = 1;
-                                            job.wrap.max_width = (available - 65.).clamp(50., 174.);
+                                            // Reserve space for the icon, status dot and close button.
+                                            let padding = 78.;
+                                            job.wrap.max_width =
+                                                (available - padding - 8.).clamp(24., 174.);
                                             job.wrap.break_anywhere = true;
                                             let text = ui.painter().layout_job(job);
-                                            let (rect, r) = ui.allocate_exact_size(
-                                                vec2(text.size().x + 56., 40.),
-                                                Sense::click(),
+                                            let (rect, _) = ui.allocate_exact_size(
+                                                vec2(text.size().x + padding, 40.),
+                                                Sense::hover(),
                                             );
                                             let tab = Rect::from_min_max(
                                                 rect.min + vec2(1., 3.),
                                                 rect.max + vec2(-1., 1.),
                                             );
-                                            if active || r.hovered() {
+                                            let close_rect = Rect::from_center_size(
+                                                tab.right_center() - vec2(16., 0.),
+                                                vec2(22., 22.),
+                                            );
+                                            let id = ui.id().with(("tab", t.id));
+                                            let r = ui.interact(
+                                                rect.with_max_x(close_rect.left()),
+                                                id,
+                                                Sense::click(),
+                                            );
+                                            if active || ui.rect_contains_pointer(tab) {
                                                 ui.painter().rect_filled(
                                                     tab,
                                                     egui::CornerRadius {
@@ -1064,7 +1104,7 @@ impl App {
                                                 );
                                                 let visible_key = Some((t.id, available as u32));
                                                 if self.chrome.last_tab != visible_key {
-                                                    r.scroll_to_me(None);
+                                                    ui.scroll_to_rect(rect, None);
                                                     self.chrome.last_tab = visible_key;
                                                 }
                                             }
@@ -1092,7 +1132,7 @@ impl App {
                                             );
                                             if t.temporary || t.changed.is_some() {
                                                 ui.painter().circle_filled(
-                                                    pos2(tab.right() - 12., center.y),
+                                                    pos2(close_rect.left() - 8., center.y),
                                                     3.5,
                                                     if t.temporary {
                                                         color
@@ -1104,7 +1144,14 @@ impl App {
                                             if r.clicked() {
                                                 self.active = t.id;
                                             }
-                                            if r.middle_clicked() {
+                                            let clicked_close = tab_close_button(
+                                                ui,
+                                                close_rect,
+                                                id.with("close"),
+                                                &t.title,
+                                                !self.link.locked(t.id),
+                                            );
+                                            if clicked_close || r.middle_clicked() {
                                                 close = Some(t.id);
                                             }
                                             r.on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -1145,6 +1192,7 @@ impl App {
             });
         if let Some(id) = close {
             self.close(id);
+            ctx.request_repaint();
         }
     }
 }
@@ -1220,6 +1268,70 @@ mod tests {
         frame(1000., 351., Some(true));
         assert_eq!(frame(1000., 80., None).0, 168.);
         assert_eq!(frame(1000., 80., Some(false)).0, 168.);
+    }
+
+    #[test]
+    fn label_close_targets_its_tab_without_switching_to_it() -> anyhow::Result<()> {
+        let ctx = Context::default();
+        let mut app = App::new(
+            Rc::new(Queue::start()?),
+            nisaba::Link::new(),
+            ViewportId::ROOT,
+        );
+        app.tabs = (1..=3)
+            .map(|id| Tab::new(id, format!("file{id}")))
+            .collect();
+        app.tabs[0].temporary = true;
+        app.active = 3;
+        let frame = |app: &mut App, events| {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(800., 480.))),
+                events,
+                ..Default::default()
+            };
+            ctx.run(input, |ctx| app.tab_bar(ctx, &mut None))
+        };
+        let click = |app: &mut App, label, offset, button| {
+            let output = frame(app, vec![]);
+            let pos = output
+                .shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    egui::Shape::Text(t) if t.galley.text() == label => Some(
+                        Rect::from_min_size(t.pos, t.galley.size()).right_center()
+                            + vec2(offset, 0.),
+                    ),
+                    _ => None,
+                })
+                .expect("visible tab label");
+            for pressed in [true, false] {
+                frame(
+                    app,
+                    vec![
+                        Event::PointerMoved(pos),
+                        Event::PointerButton {
+                            pos,
+                            button,
+                            pressed,
+                            modifiers: Modifiers::NONE,
+                        },
+                    ],
+                );
+            }
+        };
+        use egui::PointerButton::{Middle, Primary};
+        click(&mut app, "file1", 28., Primary);
+        assert_eq!(app.tabs.len(), 2);
+        assert_eq!(app.tabs[0].id, 2);
+        assert_eq!(app.active, 3);
+        click(&mut app, "file2", -8., Primary);
+        assert_eq!(app.active, 2);
+        click(&mut app, "file2", 28., Primary);
+        assert_eq!(app.active, 3);
+        click(&mut app, "file3", -8., Middle);
+        assert!(app.tabs.is_empty());
+        assert_eq!(app.active, 0);
+        Ok(())
     }
 
     #[test]
