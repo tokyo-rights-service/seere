@@ -12,6 +12,8 @@ use std::{
 
 const MIN: Vec2 = vec2(500., 480.);
 const DELAY: Duration = Duration::from_millis(500);
+pub(crate) const MIN_FOLDER_WIDTH: f32 = 168.;
+pub(crate) const MAX_FOLDER_WIDTH: f32 = 416.;
 
 // Logical OS units (independent of the application's zoom). Wayland may
 // report the content size but neither window position nor decoration extents.
@@ -22,6 +24,21 @@ struct Bounds {
     decoration: [f32; 2],
     scale: f32,
     maximized: bool,
+    // Preferred width in egui points, before fitting to the current window.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "read_folder_width"
+    )]
+    folder_width: Option<f32>,
+}
+
+// A missing or malformed preference must not invalidate the window geometry.
+fn read_folder_width<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<f32>, D::Error> {
+    Ok(serde_json::Value::deserialize(d)?
+        .as_f64()
+        .map(|v| v as f32)
+        .filter(|v| (MIN_FOLDER_WIDTH..=MAX_FOLDER_WIDTH).contains(v)))
 }
 
 impl Bounds {
@@ -36,6 +53,7 @@ impl Bounds {
             decoration: [0.; 2],
             scale: 1.,
             maximized: false,
+            folder_width: None,
         }
     }
 
@@ -94,6 +112,7 @@ impl Bounds {
             }),
             scale: v.native_pixels_per_point.unwrap_or(1.),
             maximized: false,
+            folder_width: self.folder_width,
         };
         if bounds.valid() {
             *self = bounds;
@@ -190,6 +209,10 @@ impl Placement {
                     format!("window-{slot}.json")
                 })
             });
+        Self::from_path(slot, zoom, path)
+    }
+
+    fn from_path(slot: usize, zoom: f32, path: Option<PathBuf>) -> Self {
         let saved = path.as_deref().and_then(Bounds::read);
         let mut initial = saved;
         if let Some(b) = &mut initial {
@@ -209,6 +232,16 @@ impl Placement {
             restore: initial,
             changed: None,
         }
+    }
+
+    pub fn folder_width(&self) -> Option<f32> {
+        self.current.and_then(|b| b.folder_width)
+    }
+
+    pub fn set_folder_width(&mut self, ctx: &Context, width: f32) {
+        let mut next = self.current.unwrap_or_else(|| Bounds::standard(self.slot));
+        next.folder_width = Some(width);
+        self.update(ctx, next);
     }
 
     pub fn track(&mut self, ctx: &Context) {
@@ -245,6 +278,10 @@ impl Placement {
         }
         let mut next = self.current.unwrap_or_else(|| Bounds::standard(self.slot));
         ctx.input(|i| next.capture(i.viewport(), i.screen_rect().size(), zoom));
+        self.update(ctx, next);
+    }
+
+    fn update(&mut self, ctx: &Context, next: Bounds) {
         if self.current != Some(next) {
             self.current = Some(next);
             self.changed = Some(Instant::now());
@@ -286,6 +323,7 @@ mod tests {
             decoration: [12., 38.],
             scale: 1.5,
             maximized: false,
+            folder_width: None,
         }
     }
 
@@ -332,6 +370,57 @@ mod tests {
         b.fit(Rect::from_min_size(pos2(0., 30.), vec2(900., 640.)));
         assert_eq!(b.position, Some([0., 30.]));
         assert_eq!(b.size, [888., 602.]);
+    }
+
+    #[test]
+    fn folder_width_survives_restart_and_geometry_changes() -> std::io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("window-1.json");
+        let open = || Placement::from_path(1, 1., Some(path.clone()));
+        let ctx = Context::default();
+        normal().write(&path)?;
+        let mut p = open();
+        assert_eq!(p.folder_width(), None);
+        p.set_folder_width(&ctx, 354.5);
+        drop(p); // Close before the delayed write.
+        assert_eq!(
+            Bounds::read(&path),
+            Some(Bounds {
+                folder_width: Some(354.5),
+                ..normal()
+            })
+        );
+
+        let mut p = open();
+        assert_eq!(p.folder_width(), Some(354.5));
+        let input = eframe::egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(530., 600.))),
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |ctx| p.track(ctx));
+        drop(p);
+        let saved = Bounds::read(&path).unwrap();
+        assert_eq!(saved.size, [530., 600.]);
+        assert_eq!(saved.folder_width, Some(354.5));
+        Ok(())
+    }
+
+    #[test]
+    fn invalid_folder_width_keeps_existing_geometry() -> std::io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("window.json");
+        let mut json = serde_json::to_value(normal())?;
+        assert!(json.get("folder_width").is_none());
+        for value in [
+            serde_json::json!(-1),
+            serde_json::json!(500),
+            serde_json::json!("bad"),
+        ] {
+            json["folder_width"] = value;
+            fs::write(&path, serde_json::to_vec(&json)?)?;
+            assert_eq!(Bounds::read(&path), Some(normal()));
+        }
+        Ok(())
     }
 
     #[test]

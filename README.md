@@ -10,14 +10,14 @@ seere supports **English, Japanese, Simplified Chinese and Korean**. It follows 
 
 ## Installation
 
-**[Windows preview 0.1.5-preview.7](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.7)** includes x64 and ARM64 installers and SHA-256 checksums. The app displays version 0.1.5.
+**[Windows preview 0.1.5-preview.8](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.8)** includes x64 and ARM64 installers and SHA-256 checksums. The app displays version 0.1.5.
 
 Both installers are unsigned. Windows may warn about an unknown publisher or block installation. Keep Windows protections enabled and test with copies of trusted, non-sensitive data. This preview requires manual updates. Signed installers and the Mac download are still in preparation.
 
 | Computer | Package | Checksum |
 | --- | --- | --- |
-| 64-bit Windows on Intel or AMD | [Download x64](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.7/seere-0.1.5-preview.7-windows-x64-setup.exe) | [x64 SHA-256](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.7/seere-0.1.5-preview.7-windows-x64-setup.exe.sha256) |
-| Windows on Arm | [Download ARM64](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.7/seere-0.1.5-preview.7-windows-arm64-setup.exe) | [ARM64 SHA-256](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.7/seere-0.1.5-preview.7-windows-arm64-setup.exe.sha256) |
+| 64-bit Windows on Intel or AMD | [Download x64](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.8/seere-0.1.5-preview.8-windows-x64-setup.exe) | [x64 SHA-256](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.8/seere-0.1.5-preview.8-windows-x64-setup.exe.sha256) |
+| Windows on Arm | [Download ARM64](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.8/seere-0.1.5-preview.8-windows-arm64-setup.exe) | [ARM64 SHA-256](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.8/seere-0.1.5-preview.8-windows-arm64-setup.exe.sha256) |
 | Mac with Apple silicon | ARM64 disk image (planned) | — |
 
 Install the Windows package for your processor and launch seere from the Start menu. On macOS, open the DMG and drag seere to Applications. Intel Macs are outside the supported target list.
@@ -32,7 +32,7 @@ Use **Ctrl+B** to browse folders and **Ctrl+F** to focus the selected column’s
 
 Drop a folder onto seere or press **Ctrl+Shift+O** to add it. Click a file, or type in the folder filter, use **↑** or **↓** to select a file and press **Enter**. Selecting an open file returns to its tab in that window. **Reveal active file** clears the filter and expands the path to the current file.
 
-The Windows preview remembers each window’s size, position and maximized state. Reopening a table in another window reuses a saved placement. Documents and folders are not reopened at startup. On Wayland, the compositor controls window placement.
+Drag the right edge of the folder sidebar to resize it. The Windows preview restores each window’s sidebar width, size, position and maximized state when you reopen it. Documents and folders stay closed until you open them. On Wayland, the compositor controls window placement.
 
 ## Open a table in nisaba
 

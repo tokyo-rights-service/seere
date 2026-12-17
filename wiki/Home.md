@@ -2,7 +2,7 @@
 
 Use seere to inspect local CSV, TSV, delimited TXT and XLSX files, total a filtered column or compare two tables. The viewer opens source files read-only.
 
-This guide uses the **English** interface in [Windows preview 0.1.5-preview.7](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.7). The sample files keep their original Japanese column names. See [Installation](Installation.md) to choose the x64 or ARM64 installer. Both installers are unsigned and require manual updates.
+This guide uses the **English** interface in [Windows preview 0.1.5-preview.8](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.8). The sample files keep their original Japanese column names. See [Installation](Installation.md) to choose the x64 or ARM64 installer. Both installers are unsigned and require manual updates.
 
 ## Choose your language
 
@@ -14,7 +14,7 @@ Press **F10** to open the menus. Use the arrow keys to choose a command, **Enter
 
 Use **Window → Open table in another window** (**Ctrl+Shift+N**) to try different filters on the same table side by side. Each window has its own tabs and selection. For **Data → Compare totals**, open both tables in the same window.
 
-The Windows preview remembers the size, position and maximized state of each window. When you restart seere, the main window returns to its saved position. Open a table in another window to reuse that window’s placement. Files and folders stay closed until you open them.
+The Windows preview remembers each window’s size, position, maximized state and [folder sidebar width](Opening-files.md#choose-a-file-from-a-folder). When you restart seere, the main window returns to its saved position. Open a table in another window to reuse that window’s placement. Files and folders stay closed until you open them.
 
 ## Try a filtered total
 

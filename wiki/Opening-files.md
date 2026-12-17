@@ -6,6 +6,8 @@ Drag one or more files into the window, choose **File → Open files** or use **
 
 Drop a folder into seere or choose **File → Add folder** (**Ctrl+Shift+O**). Press **Ctrl+B** to show or hide the sidebar. Click a folder to expand it and a file to open it.
 
+Drag the divider between the sidebar and the table to make room for long filenames or more columns. seere restores the width you chose for each window after a restart. If the window is too narrow, widen it to bring the sidebar back to your chosen width.
+
 Type part of a filename in **Filter** to narrow the list in expanded folders. Press **↓** to select the first matching file or **↑** for the last. Use the arrow keys to move through the list and press **Enter** to open the selected file. Press **Esc** to clear the filter.
 
 Selecting an open file returns to its tab in the same window, preserving your filters and selection. To load a fresh copy from disk in a separate tab, use **File → Open files**. To find the current file in the sidebar, click **Reveal active file**. This clears the folder filter and expands the path to the file.

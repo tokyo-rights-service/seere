@@ -427,7 +427,10 @@ impl Sidebar {
                 list.has_focus() && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter))
             })
             .map(|idx| (idx, Click::Open));
-        let mut scroll = egui::ScrollArea::vertical().auto_shrink([false, false]);
+        // Keep the scrollbar inside the draggable panel boundary.
+        let mut scroll = egui::ScrollArea::vertical()
+            .max_width(ui.available_width() - ui.style().interaction.resize_grab_radius_side)
+            .auto_shrink([false, false]);
         if filter.changed() || clear {
             scroll = scroll.vertical_scroll_offset(0.);
         }

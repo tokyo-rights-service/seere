@@ -1,5 +1,6 @@
 //! Both window kinds render and dispatch exactly the same commands.
 use super::*;
+use crate::placement::{MAX_FOLDER_WIDTH, MIN_FOLDER_WIDTH};
 use Command::*;
 use egui::{Align, Align2, Event, FontId, Layout, Rect, Sense, Stroke, pos2, vec2};
 
@@ -399,6 +400,61 @@ impl Chrome {
             self.folders
         }
     }
+
+    fn folder_panel(
+        &mut self,
+        ctx: &Context,
+        id: egui::Id,
+        placement: &mut Placement,
+        active: Option<&std::path::Path>,
+    ) -> Option<PathBuf> {
+        const MIN_MAIN: f32 = 320.;
+        let available = ctx.available_rect();
+        let max_width = (available.width() - MIN_MAIN).clamp(MIN_FOLDER_WIDTH, MAX_FOLDER_WIDTH);
+        let divider = id.with("divider");
+        // Read this frame's drag before laying out either pane. A temporary
+        // reduction in window size must not overwrite the user's chosen width.
+        if let Some(r) = ctx.read_response(divider)
+            && (r.dragged_by(egui::PointerButton::Primary)
+                || r.drag_stopped_by(egui::PointerButton::Primary))
+            && let Some(pos) = r.interact_pointer_pos()
+        {
+            placement.set_folder_width(
+                ctx,
+                (pos.x - available.left()).clamp(MIN_FOLDER_WIDTH, max_width),
+            );
+        }
+        let width = placement
+            .folder_width()
+            .unwrap_or((available.width() * 0.32).min(232.))
+            .clamp(MIN_FOLDER_WIDTH, max_width);
+        egui::SidePanel::left(id)
+            .frame(egui::Frame::NONE)
+            .resizable(false)
+            .exact_width(width)
+            .show(ctx, |ui| {
+                let rect = ui.max_rect();
+                ui.painter().rect_filled(rect, 0., surface(ui));
+                let file = self.sidebar.show(ui, active);
+                let x = rect.right();
+                let radius = ui.style().interaction.resize_grab_radius_side;
+                let grab = Rect::from_x_y_ranges(x - radius..=x + radius, rect.y_range());
+                ui.set_clip_rect(available);
+                let handle = ui
+                    .interact(grab, divider, Sense::click_and_drag())
+                    .on_hover_and_drag_cursor(egui::CursorIcon::ResizeHorizontal);
+                let stroke = if handle.hovered() || handle.dragged() {
+                    Stroke::new(2_f32, accent(ui))
+                } else {
+                    rule(ui)
+                };
+                ui.painter()
+                    .vline(x - stroke.width / 2., rect.y_range(), stroke);
+                file
+            })
+            .inner
+    }
+
     fn set_folders(&mut self, show: bool) {
         if self.narrow {
             self.narrow_folders = show;
@@ -776,19 +832,12 @@ impl App {
             });
         if self.chrome.show_folders() {
             let active = self.index().and_then(|i| self.tabs[i].file_path());
-            let width = (ctx.screen_rect().width() * 0.32).clamp(168., 232.);
-            let side = egui::SidePanel::left(self.viewport.0.with("folders"))
-                .frame(egui::Frame::NONE)
-                .resizable(false)
-                .exact_width(width)
-                .show(ctx, |ui| {
-                    let rect = ui.max_rect();
-                    ui.painter().rect_filled(rect, 0., surface(ui));
-                    ui.painter()
-                        .vline(rect.right() - 0.5, rect.y_range(), rule(ui));
-                    self.chrome.sidebar.show(ui, active)
-                });
-            if let Some(path) = side.inner {
+            if let Some(path) = self.chrome.folder_panel(
+                ctx,
+                self.viewport.0.with("folders"),
+                &mut self.placement,
+                active,
+            ) {
                 self.select_file(ctx, path);
             }
         }
@@ -1127,6 +1176,52 @@ mod tests {
         );
         result.unwrap()
     }
+    #[test]
+    fn folder_divider_tracks_drag_and_restores_width_after_window_shrinks() {
+        let ctx = Context::default();
+        let mut chrome = Chrome::default();
+        let mut placement = Placement::default();
+        let mut frame = |width, x, press: Option<bool>| {
+            let pos = pos2(x, 130.);
+            let mut events = vec![Event::PointerMoved(pos)];
+            if let Some(pressed) = press {
+                events.push(Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                });
+            }
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(width, 480.))),
+                events,
+                ..Default::default()
+            };
+            let mut edge = 0.;
+            let out = ctx.run(input, |ctx| {
+                assert_eq!(
+                    chrome.folder_panel(ctx, egui::Id::new("folders"), &mut placement, None),
+                    None
+                );
+                edge = ctx.available_rect().left();
+            });
+            (edge, out.platform_output.cursor_icon)
+        };
+        assert_eq!(frame(1000., 231., None).0, 232.);
+        assert_eq!(
+            frame(1000., 231., None).1,
+            egui::CursorIcon::ResizeHorizontal
+        );
+        frame(1000., 231., Some(true));
+        assert_eq!(frame(1000., 900., None).0, 416.);
+        assert_eq!(frame(1000., 350., Some(false)).0, 350.);
+        assert_eq!(frame(500., 100., None).0, 180.);
+        assert_eq!(frame(1000., 100., None).0, 350.);
+        frame(1000., 351., Some(true));
+        assert_eq!(frame(1000., 80., None).0, 168.);
+        assert_eq!(frame(1000., 80., Some(false)).0, 168.);
+    }
+
     #[test]
     fn navigation_consumes_keys_before_grid_and_only_in_its_window() {
         let mut main = Chrome::default();
