@@ -152,10 +152,11 @@ li::before {
 
 h3 { margin-bottom: .35em; font-size: 1.22rem; }
 li strong { padding-inline: .15em; white-space: nowrap; }
-#windows-preview { grid-template-columns: 1fr auto; border-bottom: 1px solid var(--rule); }
-#windows-preview .button { max-width: 100%; }
+#windows-preview { grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--rule); }
+#windows-preview dd:last-child { display: grid; justify-items: center; gap: .3rem; }
+#windows-preview dl + p { margin-top: .8rem; }
 /* The app links to #download. Keep the Windows preview link in view too. */
-#download { grid-template-columns: 1fr 1fr; gap: 1.6rem 6%; scroll-margin-top: min(27rem, 60vh); }
+#download { grid-template-columns: 1fr 1fr; gap: 1.6rem 6%; scroll-margin-top: min(27rem, 70vh); }
 #download h3 { margin-top: 1.4rem; }
 #windows-preview p + p, #download p + p { margin-top: .7em; }
 #download [role="status"] { color: var(--plum); font-weight: 650; }
@@ -185,8 +186,8 @@ dt small[hidden] { display: none; }
 dd { grid-column: 1; font-size: .94rem; }
 dd:last-child { grid-column: 2; grid-row: 1 / span 2; }
 dl .button { font-size: .95rem; padding: .75em 1.15em; gap: .6em; }
-dl div:not(.recommended) .button { background: #ebdced; color: var(--ink); }
-dl div:not(.recommended) .button:hover { background: #dfc5e0; }
+#download dl div:not(.recommended) .button { background: #ebdced; color: var(--ink); }
+#download dl div:not(.recommended) .button:hover { background: #dfc5e0; }
 footer { gap: 1.5rem; flex-wrap: wrap; padding: 2rem 0; border-top: 1px solid var(--rule); }
 footer small { flex: 1; }
 footer .wordmark { width: 5.5rem; }
@@ -218,7 +219,7 @@ footer .wordmark { width: 5.5rem; }
   .intro { font-size: 1rem; }
   li { padding-left: 2.6rem; }
   li::before { font-size: 1.5rem; }
-  dl div { display: block; }
-  dl .button { margin-top: .75em; }
+  #download dl div { display: block; }
+  #download dl .button { margin-top: .75em; }
   footer small { order: 1; flex-basis: 100%; }
 }

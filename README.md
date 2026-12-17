@@ -10,15 +10,15 @@ seere supports **English, Japanese, Simplified Chinese and Korean**. It follows 
 
 ## Installation
 
-**[Windows preview 0.1.5-preview.5](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.5)** includes x64 and ARM64 installers and SHA-256 checksums. The app displays version 0.1.5.
+**[Windows preview 0.1.5-preview.6](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.6)** includes x64 and ARM64 installers and SHA-256 checksums. The app displays version 0.1.5.
 
 Both installers are unsigned. Windows may warn about an unknown publisher or block installation. Keep Windows protections enabled and test with copies of trusted, non-sensitive data. This preview requires manual updates. Signed installers and the Mac download are still in preparation.
 
-| Platform | Package |
-| --- | --- |
-| Windows on Arm | ARM64 installer |
-| Windows on Intel or AMD | x64 installer |
-| Mac with Apple silicon | ARM64 disk image (planned) |
+| Computer | Package | Checksum |
+| --- | --- | --- |
+| 64-bit Windows on Intel or AMD | [Download x64](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.6/seere-0.1.5-preview.6-windows-x64-setup.exe) | [x64 SHA-256](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.6/seere-0.1.5-preview.6-windows-x64-setup.exe.sha256) |
+| Windows on Arm | [Download ARM64](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.6/seere-0.1.5-preview.6-windows-arm64-setup.exe) | [ARM64 SHA-256](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.6/seere-0.1.5-preview.6-windows-arm64-setup.exe.sha256) |
+| Mac with Apple silicon | ARM64 disk image (planned) | — |
 
 Install the Windows package for your processor and launch seere from the Start menu. On macOS, open the DMG and drag seere to Applications. Intel Macs are outside the supported target list.
 

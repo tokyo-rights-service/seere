@@ -7,8 +7,21 @@ import { chromium } from "playwright";
 
 const origin = "https://seere.rights.tokyo";
 const live = process.argv.includes("--live");
-const previewVersion = "0.1.5-preview.5";
-const previewUrl = "https://github.com/tokyo-rights-service/seere/releases/tag/v" + previewVersion;
+const previewVersion = "0.1.5-preview.6";
+const releases = "https://github.com/tokyo-rights-service/seere/releases";
+const previewUrl = releases + "/tag/v" + previewVersion;
+const installers = ["x64", "ARM64"].map(cpu => ({
+  cpu,
+  url: `${releases}/download/v${previewVersion}/seere-${previewVersion}-windows-${cpu.toLowerCase()}-setup.exe`,
+}));
+for (const file of ["README.md", "wiki/Installation.md"]) {
+  const markdown = await readFile(file, "utf8");
+  assert.ok(markdown.includes(`](${previewUrl})`), file);
+  for (const { cpu, url } of installers) {
+    const row = markdown.split("\n").find(line => line.includes(`[Download ${cpu}](${url})`));
+    assert.ok(row?.includes(`[${cpu} SHA-256](${url}.sha256)`), file + " " + cpu);
+  }
+}
 const locales = {
   ja: {
     intro: ["誰でも無料", "オープンソース"],
@@ -74,17 +87,26 @@ try {
     await checkCopy("#guide", ["Language", ...labels]);
     await page.locator('.hero a[href="#windows-preview"]').click();
     await checkCopy("#windows-preview", ["Windows", previewVersion, "x64", "ARM64"]);
-    const releaseLink = page.locator("#windows-preview a");
+    const releaseLink = page.locator("#windows-preview a[href*='/releases/tag/']");
     assert.ok(await releaseLink.isVisible());
     assert.equal(await releaseLink.getAttribute("href"), previewUrl);
-    assert.ok(await releaseLink.evaluate(link => !link.closest("#download")));
+    const previewLinks = page.locator("#windows-preview a");
+    assert.equal(await previewLinks.count(), 5);
+    for (const { cpu, url } of installers) {
+      const row = page.locator("#windows-preview dl div").filter({ hasText: "Windows " + cpu });
+      const exe = row.getByRole("link", { name: new RegExp(cpu + " EXE") });
+      const hash = row.getByRole("link", { name: "Windows " + cpu + " SHA-256" });
+      assert.equal(await exe.getAttribute("href"), url);
+      assert.equal(await hash.getAttribute("href"), url + ".sha256");
+    }
     for (const [width, height] of [[320, 568], [768, 600], [1440, 900]]) {
       await page.setViewportSize({ width, height });
       await page.evaluate(() => document.querySelector("#download").scrollIntoView());
-      assert.ok(await releaseLink.evaluate(link => {
+      assert.ok(await previewLinks.evaluateAll(links => links.every(link => {
         const rect = link.getBoundingClientRect();
-        return rect.top >= 0 && rect.bottom <= innerHeight;
-      }), lang + " preview link off screen at #download, width " + width);
+        return !link.closest("#download") && rect.width > 0 && rect.height > 0 &&
+          rect.top >= 0 && rect.bottom <= innerHeight;
+      })), lang + " preview link off screen at #download, width " + width);
     }
     const preview = page.locator("#guide .preview img");
     const image = lang === "ja" ? "totals.png" : "totals-" + lang + ".png";

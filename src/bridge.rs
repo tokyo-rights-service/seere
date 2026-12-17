@@ -77,6 +77,7 @@ pub enum Request {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub enum Reply {
     Opened { existing: bool, positioned: bool },
     Attention(String),
@@ -154,9 +155,25 @@ struct Envelope {
 }
 
 #[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Response {
     id: Token,
     result: Reply,
+}
+
+// Bind each v1 control schema to its authenticated frame label. Copy data
+// travels separately and is never deserialized as a control message.
+trait Control: Serialize + DeserializeOwned {
+    const LABEL: &'static [u8];
+}
+impl Control for Capabilities {
+    const LABEL: &'static [u8] = b"capabilities";
+}
+impl Control for Envelope {
+    const LABEL: &'static [u8] = b"request";
+}
+impl Control for Response {
+    const LABEL: &'static [u8] = b"reply";
 }
 
 pub struct Incoming {
@@ -450,14 +467,24 @@ impl Session {
         ensure!(difference == 0, "連携先を認証できません");
         Ok(bytes)
     }
-    fn put(&mut self, label: &[u8], value: &impl Serialize) -> Result<()> {
+    fn put<T: Control>(&mut self, value: &T) -> Result<()> {
         let bytes =
             serde_json::to_vec(value).map_err(|_| anyhow::anyhow!("連携要求を変換できません"))?;
-        self.write(label, &bytes, CONTROL_LIMIT)
+        self.write(T::LABEL, &bytes, CONTROL_LIMIT)
     }
-    fn get<T: DeserializeOwned>(&mut self, label: &[u8]) -> Result<T> {
-        serde_json::from_slice(&self.read(label, CONTROL_LIMIT)?)
-            .map_err(|_| anyhow::anyhow!("連携データの形式が不正です"))
+    fn get<T: Control>(&mut self) -> Result<T> {
+        let bytes = self.read(T::LABEL, CONTROL_LIMIT)?;
+        // Serde also accepts positional arrays for structs. v1 requires a
+        // single object with named fields, after size and HMAC verification.
+        let invalid = || anyhow::anyhow!("連携データの形式が不正です");
+        let text = std::str::from_utf8(&bytes).map_err(|_| invalid())?;
+        if !text.trim_start().starts_with('{') {
+            return Err(invalid());
+        }
+        let mut decoder = serde_json::Deserializer::from_str(text);
+        let frame = T::deserialize(&mut decoder).map_err(|_| invalid())?;
+        decoder.end().map_err(|_| invalid())?;
+        Ok(frame)
     }
 }
 
@@ -540,21 +567,18 @@ impl Worker {
     fn handle(&mut self, stream: TcpStream) -> Result<()> {
         let mut session = Session::begin(stream, &self.secret, true)?;
         session.read(b"hello", 0)?;
-        session.put(
-            b"capabilities",
-            &Capabilities {
-                protocol: PROTOCOL.to_owned(),
-                app: self.app,
-                open: true,
-                saved: self.app == App::Seere,
-                copy_limit: COPY_LIMIT,
-            },
-        )?;
+        session.put(&Capabilities {
+            protocol: PROTOCOL.to_owned(),
+            app: self.app,
+            open: true,
+            saved: self.app == App::Seere,
+            copy_limit: COPY_LIMIT,
+        })?;
         let Envelope {
             id,
             from,
             mut request,
-        } = session.get(b"request")?;
+        } = session.get()?;
         ensure!(from == self.app.peer(), "連携元が異なります");
         if let Request::Copy { text, .. } = &mut request {
             *text = String::from_utf8(session.read(b"copy", COPY_LIMIT)?)
@@ -562,7 +586,7 @@ impl Worker {
         }
         request.validate(from)?;
         if let Some(previous) = self.results.iter().find(|r| r.id == id) {
-            return session.put(b"reply", previous);
+            return session.put(previous);
         }
         let (response, rx) = mpsc::channel();
         let result = if self.tx.try_send(Incoming { request, response }).is_ok() {
@@ -588,7 +612,7 @@ impl Worker {
             self.results.pop_front();
         }
         self.results.push_back(Response { id, result });
-        session.put(b"reply", self.results.back().unwrap())
+        session.put(self.results.back().unwrap())
     }
 }
 
@@ -596,7 +620,7 @@ fn exchange(endpoint: &Endpoint, request: &Envelope) -> Result<Reply> {
     let stream = TcpStream::connect_timeout(&endpoint.address(), SHORT)?;
     let mut session = Session::begin(stream, &endpoint.key, false)?;
     session.write(b"hello", &[], 0)?;
-    let caps: Capabilities = session.get(b"capabilities")?;
+    let caps: Capabilities = session.get()?;
     ensure!(
         caps.app == request.from.peer() && caps.protocol == PROTOCOL,
         "連携先が対応していない形式です"
@@ -610,12 +634,12 @@ fn exchange(endpoint: &Endpoint, request: &Envelope) -> Result<Reply> {
         Request::Saved { .. } if !caps.saved => return Ok(Reply::Ignored),
         _ => {}
     }
-    session.put(b"request", request)?;
+    session.put(request)?;
     if let Request::Copy { text, .. } = &request.request {
         session.write(b"copy", text.as_bytes(), COPY_LIMIT)?;
     }
     session.stream.set_read_timeout(Some(RESPONSE + SHORT))?;
-    let response: Response = session.get(b"reply")?;
+    let response: Response = session.get()?;
     ensure!(response.id == request.id, "連携の応答が一致しません");
     Ok(response.result)
 }
@@ -851,6 +875,47 @@ mod tests {
             ensure!(start.elapsed() < SHORT, "No incoming request");
             thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    #[test]
+    fn only_accept_complete_v1_reply_objects() -> Result<()> {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+        let stream = TcpStream::connect(listener.local_addr()?)?;
+        let mut peer = Session {
+            stream,
+            context: [7; 32],
+        };
+        let mut client = Session {
+            stream: listener.accept()?.0,
+            context: peer.context,
+        };
+        let valid = serde_json::json!({
+            "id": vec![0; 32],
+            "result": {"Opened": {"existing": true, "positioned": false}}
+        });
+        let mut outer = valid.clone();
+        outer["extra"] = true.into();
+        let mut inner = valid.clone();
+        inner["result"]["Opened"]["extra"] = true.into();
+        let array = serde_json::json!([valid["id"], valid["result"]]);
+        let mut unexpected = Vec::new();
+        for (name, data, ok) in [
+            ("normal", valid.to_string(), true),
+            ("outer", outer.to_string(), false),
+            ("inner", inner.to_string(), false),
+            ("array", array.to_string(), false),
+            ("trailing", format!("{valid} {{}}"), false),
+        ] {
+            peer.write(b"reply", data.as_bytes(), CONTROL_LIMIT)?;
+            if client.get::<Response>().is_ok() != ok {
+                unexpected.push(name);
+            }
+        }
+        assert!(
+            unexpected.is_empty(),
+            "Unexpected outcomes for {unexpected:?}"
+        );
+        Ok(())
     }
 
     fn sample() -> Request {
