@@ -45,6 +45,14 @@ const locales = {
   },
 };
 const guide = lang => lang === "ja" ? "guide" : "guide-" + lang;
+const guideScreens = {
+  "#open": "tables",
+  "#filter": "filtered",
+  "#values": "values",
+  "#compare": "compare",
+  "#result": "result",
+  "#export": "export",
+};
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
@@ -128,18 +136,21 @@ try {
     }
     for (const summary of await page.locator("summary").all()) await summary.click();
     await checkWidths();
-    const topics = await page.locator(".manual nav a").all();
-    assert.equal(topics.length, 6);
-    for (const link of topics) {
-      const hash = await link.getAttribute("href");
-      await link.click();
+    const topics = page.locator(".manual nav a");
+    assert.equal(await topics.count(), Object.keys(guideScreens).length);
+    for (const [hash, name] of Object.entries(guideScreens)) {
+      await page.locator(`.manual nav a[href="${hash}"]`).click();
       assert.equal(new URL(page.url()).hash, hash);
-      const img = page.locator(hash + " .preview img");
+      const screenshot = "screens/" + name + (lang === "ja" ? "" : "-" + lang) + ".png";
+      const enlarge = page.locator(hash + " a.preview");
+      const img = enlarge.locator("img");
+      assert.equal(await enlarge.getAttribute("href"), screenshot);
+      assert.equal(await img.getAttribute("src"), screenshot);
       await img.scrollIntoViewIfNeeded();
       await img.evaluate(el => el.decode());
       assert.ok(await img.getAttribute("alt"));
-      assert.ok(await img.evaluate(el => el.src === el.closest("a").href &&
-        el.naturalWidth === Number(el.getAttribute("width")) && el.naturalHeight === Number(el.getAttribute("height"))));
+      assert.ok(await img.evaluate(el => el.naturalWidth === 1220 && el.naturalHeight === 780 &&
+        el.naturalWidth === Number(el.getAttribute("width")) && el.naturalHeight === Number(el.getAttribute("height"))), screenshot);
     }
     for (const file of ["multiple-tables.tsv", "left.csv", "right.csv"]) {
       const [download] = await Promise.all([

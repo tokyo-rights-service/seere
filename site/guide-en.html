@@ -31,8 +31,8 @@
       <a href="en.html">← Back to seere</a>
       <h1>seere <span>user guide</span></h1>
       <p>Check the quantities in an inventory report, then compare two CSV files with different column layouts. Click any screenshot to enlarge it.</p>
-      <p>seere follows your computer’s language by default. Use Language under the settings gear at the top right to choose English, Japanese, Simplified Chinese or Korean. seere remembers your choice. If you have tabs open, the change takes effect when you close all tabs or restart the app. This guide uses English button names. The screenshots show the Japanese interface, and the sample files have Japanese column names.</p>
-      <p>Screenshots show an earlier version. Press F10 to open the menus. Use the arrow keys to choose a command, Enter to run it and Esc to close the menu. Use <strong>Window → Open table in another window</strong> (Ctrl+Shift+N) to try different filters side by side. For a comparison, open both tables in the same window.</p>
+      <p>seere follows your computer’s language by default. Use Language under the settings gear at the top right to choose English, Japanese, Simplified Chinese or Korean. seere remembers your choice. If you have tabs open, the change takes effect when you close all tabs or restart the app. The screenshots show the English interface. The sample files keep their original Japanese column names.</p>
+      <p>Press F10 to open the menus. Use the arrow keys to choose a command, Enter to run it and Esc to close the menu. Use <strong>Window → Open table in another window</strong> (Ctrl+Shift+N) to try different filters side by side. For a comparison, open both tables in the same window.</p>
       <div class="samples">
         <strong>Sample files</strong>
         <a href="examples/multiple-tables.tsv" download>multiple-tables.tsv ↓</a>
@@ -53,8 +53,8 @@
         <section id="open">
           <h2>Open a table</h2>
           <p>Drag <code>multiple-tables.tsv</code> into the window or select it with <strong>File → Open files</strong>. Once the preview ends, select <strong>Table 1</strong>. Below the eight rows, you’ll see totals of 239 units received and 109 dispatched.</p>
-          <a class="preview" href="screens/tables.png">
-            <img src="screens/tables.png" width="1220" height="780" alt="Inventory table with receipts and dispatches for products 001 to 008 and totals at the bottom.">
+          <a class="preview" href="screens/tables-en.png">
+            <img src="screens/tables-en.png" width="1220" height="780" alt="Inventory table with receipts and dispatches for products 001 to 008 and totals at the bottom.">
             Enlarge screenshot <span aria-hidden="true">↗</span>
           </a>
           <p>Select <strong>Table 2</strong> for the stock count, <strong>Metadata</strong> for details like the report date or <strong>Full view</strong> for the original layout. To adjust a range, choose <strong>Edit table range</strong>, set the rows, columns and number of header rows, then click <strong>Add table</strong>.</p>
@@ -67,8 +67,8 @@
         <section id="filter">
           <h2>Filter rows and check totals</h2>
           <p>Close the inventory tab. Open <code>left.csv</code> and then <code>right.csv</code>. In <code>right.csv</code>, the four rows total 12 units (<strong lang="ja">個数</strong>). Click the <strong lang="ja">タイプ</strong> (Type) heading, choose <strong>Contains</strong>, enter <code>x</code> and click <strong>Apply</strong>. Three rows remain, totaling 8 units.</p>
-          <a class="preview" href="screens/filtered.png">
-            <img src="screens/filtered.png" width="1220" height="780" loading="lazy" alt="Three rows of type x with 2, 2 and 4 units, totaling 8 units and 120 points.">
+          <a class="preview" href="screens/filtered-en.png">
+            <img src="screens/filtered-en.png" width="1220" height="780" loading="lazy" alt="Three rows of type x with 2, 2 and 4 units, totaling 8 units and 120 points.">
             Enlarge screenshot <span aria-hidden="true">↗</span>
           </a>
           <p>Numeric columns start with <strong>Sum</strong> enabled. Totals include every matching row across all pages. For codes like <code>01</code>, keep <strong>Treat as number</strong> off to preserve distinctions between text values.</p>
@@ -81,8 +81,8 @@
         <section id="values">
           <h2>Count occurrences of each value</h2>
           <p>In <code>right.csv</code>, click <strong>Clear column filters</strong> to show all four rows again. Select <strong lang="ja">ラベル</strong> (Label) and check <strong>Distinct count</strong> to see how many different nonblank values it contains. Click <strong>Data → List values</strong> for a new tab listing each value and its frequency.</p>
-          <a class="preview" href="screens/values.png">
-            <img src="screens/values.png" width="1220" height="780" loading="lazy" alt="The labels p and q each appear twice.">
+          <a class="preview" href="screens/values-en.png">
+            <img src="screens/values-en.png" width="1220" height="780" loading="lazy" alt="The labels p and q each appear twice.">
             Enlarge screenshot <span aria-hidden="true">↗</span>
           </a>
           <p>Select <code>q</code> and click <strong>Matching rows</strong> to view its two source rows. Double-click a cell to read the full value.</p>
@@ -102,16 +102,16 @@
               <tr><td>タグ</td><td>ラベル</td><td lang="en">Distinct count</td></tr>
             </tbody>
           </table>
-          <a class="preview" href="screens/compare.png">
-            <img src="screens/compare.png" width="1220" height="780" loading="lazy" alt="Comparison settings with three grouping keys, two sums and a distinct count.">
+          <a class="preview" href="screens/compare-en.png">
+            <img src="screens/compare-en.png" width="1220" height="780" loading="lazy" alt="Comparison settings with three grouping keys, two sums and a distinct count.">
             Enlarge screenshot <span aria-hidden="true">↗</span>
           </a>
         </section>
         <section id="result">
           <h2>Trace a difference back to its source</h2>
           <p>Click <strong>Compare</strong>. You’ll see two rows, one for each combination of keys. Each <strong>Difference</strong> is the right value minus the left.</p>
-          <a class="preview" href="screens/result.png">
-            <img src="screens/result.png" width="1220" height="780" loading="lazy" alt="Group 01, a, x has two rows on the left and three on the right. Group 01, a, y has one on each side.">
+          <a class="preview" href="screens/result-en.png">
+            <img src="screens/result-en.png" width="1220" height="780" loading="lazy" alt="Group 01, a, x has two rows on the left and three on the right. Group 01, a, y has one on each side.">
             Enlarge screenshot <span aria-hidden="true">↗</span>
           </a>
           <p>For <code>01, a, x</code>, units rise from 5 to 8 (+3), while both scores are 120. For <code>01, a, y</code>, the score drops from 80 to 70 (−10). Scroll right to see the distinct tag count for <code>01, a, x</code> rise from 1 to 2.</p>
@@ -121,8 +121,8 @@
           <h2>Copy cells or save a separate file</h2>
           <p>To copy a range, drag across cells and press Ctrl+C on Windows or Command+C on Mac. Hold Shift with the shortcut to include headers.</p>
           <p>To save a table, select its tab and click <strong>File → Export</strong>. Check the row and column counts. Even if you select only a few cells, the export includes every column and all matching rows across pages in the current order.</p>
-          <a class="preview" href="screens/export.png">
-            <img src="screens/export.png" width="1220" height="780" loading="lazy" alt="Export dialog with row and column counts, header and UTF-8 BOM options, and CSV and TSV buttons.">
+          <a class="preview" href="screens/export-en.png">
+            <img src="screens/export-en.png" width="1220" height="780" loading="lazy" alt="Export dialog with row and column counts, header and UTF-8 BOM options, and CSV and TSV buttons.">
             Enlarge screenshot <span aria-hidden="true">↗</span>
           </a>
           <p>Select <strong>Include headers</strong> and <strong>Add UTF-8 BOM</strong> as needed. Click <strong>Save CSV</strong> or <strong>Save TSV</strong> and save under a new filename.</p>

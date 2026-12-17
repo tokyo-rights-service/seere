@@ -31,8 +31,8 @@
       <a href="ko.html">← seere 홈</a>
       <h1>seere <span>사용법</span></h1>
       <p>먼저 재고표를 열어 입고 수량을 확인해 보세요. 이어서 열 순서가 다른 CSV 파일 두 개를 비교해 차이가 나는 행을 찾아봅니다. 스크린샷을 클릭하면 크게 볼 수 있습니다.</p>
-      <p>seere는 기본적으로 컴퓨터의 언어 설정을 따릅니다. 오른쪽 위 톱니바퀴를 누른 뒤 <span lang="en">Language</span> 메뉴에서 한국어, 일본어, 영어, 중국어 간체 중 하나를 선택하면 설정이 저장됩니다. 열려 있는 탭이 있으면 모든 탭을 닫거나 앱을 다시 시작할 때 변경 사항이 적용됩니다. 이 가이드는 한국어 버튼 이름을 사용합니다. 스크린샷은 일본어 화면이며 예제 파일의 열 이름도 일본어입니다.</p>
-      <p>스크린샷은 이전 버전입니다. F10으로 메뉴를 열고 방향키로 명령을 선택하세요. Enter를 누르면 실행되고 Esc를 누르면 메뉴가 닫힙니다. <strong>창 → 새 창에서 같은 표 열기</strong>(Ctrl+Shift+N)를 선택하면 창마다 다른 필터를 적용할 수 있습니다. 집계 비교를 하려면 두 표를 같은 창에서 여세요.</p>
+      <p>seere는 기본적으로 컴퓨터의 언어 설정을 따릅니다. 오른쪽 위 톱니바퀴를 누른 뒤 <span lang="en">Language</span> 메뉴에서 한국어, 일본어, 영어, 중국어 간체 중 하나를 선택하면 설정이 저장됩니다. 열려 있는 탭이 있으면 모든 탭을 닫거나 앱을 다시 시작할 때 변경 사항이 적용됩니다. 스크린샷은 한국어 화면입니다. 예제 파일의 열 이름은 일본어 원문 그대로 표시됩니다.</p>
+      <p>F10으로 메뉴를 열고 방향키로 명령을 선택하세요. Enter를 누르면 실행되고 Esc를 누르면 메뉴가 닫힙니다. <strong>창 → 새 창에서 같은 표 열기</strong>(Ctrl+Shift+N)를 선택하면 창마다 다른 필터를 적용할 수 있습니다. 집계 비교를 하려면 두 표를 같은 창에서 여세요.</p>
       <div class="samples">
         <strong>연습용 파일</strong>
         <a href="examples/multiple-tables.tsv" download>multiple-tables.tsv ↓</a>
@@ -53,8 +53,8 @@
         <section id="open">
           <h2>표 열기</h2>
           <p><code>multiple-tables.tsv</code> 파일을 앱 창으로 끌어 놓거나 <strong>파일 → 파일 열기</strong>를 눌러 선택하세요. 미리 보기가 끝나면 <strong>표 1</strong>을 선택하세요. 8개 행 아래에 입고 합계 239와 출고 합계 109가 표시됩니다.</p>
-          <a class="preview" href="screens/tables.png">
-            <img src="screens/tables.png" width="1220" height="780" alt="재고표의 첫 번째 표. 상품 ID 001부터 008까지의 입고 및 출고 수량과 맨 아래의 합계.">
+          <a class="preview" href="screens/tables-ko.png">
+            <img src="screens/tables-ko.png" width="1220" height="780" alt="재고표의 첫 번째 표. 상품 ID 001부터 008까지의 입고 및 출고 수량과 맨 아래의 합계.">
             화면 확대 <span aria-hidden="true">↗</span>
           </a>
           <p><strong>표 2</strong>에는 실사한 재고 수량이 나옵니다. 작성일 등은 <strong>부가 정보</strong>에서, 원본의 행 순서는 <strong>전체</strong>에서 확인하세요. 표 범위가 맞지 않으면 <strong>표 범위 편집</strong>에서 행과 열의 범위 및 머리글 행 수를 지정한 후 <strong>표 추가</strong>를 누르세요.</p>
@@ -67,8 +67,8 @@
         <section id="filter">
           <h2>행을 필터링하고 합계 확인하기</h2>
           <p>재고표 탭을 닫고 <code>left.csv</code>와 <code>right.csv</code>를 차례로 연 뒤 <code>right.csv</code> 탭을 선택하세요. 4개 행의 <strong lang="ja">個数</strong>(개수) 합계는 12입니다. <strong lang="ja">タイプ</strong>(유형) 열 머리글을 선택하고 조건 목록에서 <strong>포함</strong>을 고른 뒤 <code>x</code>를 입력하고 <strong>적용</strong>을 누르세요. 3개 행이 남고 합계는 8이 됩니다.</p>
-          <a class="preview" href="screens/filtered.png">
-            <img src="screens/filtered.png" width="1220" height="780" loading="lazy" alt="유형이 x인 3개 행의 개수는 각각 2, 2, 4로 합계는 8이고, 점수 합계는 120입니다.">
+          <a class="preview" href="screens/filtered-ko.png">
+            <img src="screens/filtered-ko.png" width="1220" height="780" loading="lazy" alt="유형이 x인 3개 행의 개수는 각각 2, 2, 4로 합계는 8이고, 점수 합계는 120입니다.">
             화면 확대 <span aria-hidden="true">↗</span>
           </a>
           <p>숫자 열은 기본적으로 <strong>합계</strong>가 켜져 있습니다. 모든 페이지에서 조건에 맞는 행을 합산합니다. <code>01</code> 같은 코드는 <strong>숫자로 처리</strong>를 꺼서 앞자리의 0까지 문자로 구분하세요.</p>
@@ -81,8 +81,8 @@
         <section id="values">
           <h2>값별 건수 확인하기</h2>
           <p><code>right.csv</code>에서 <strong>열 필터 지우기</strong>를 눌러 다시 4개 행을 모두 표시하세요. <strong lang="ja">ラベル</strong>(라벨) 열을 선택하고 <strong>고유값 수</strong>를 켜면 빈칸을 제외한 값의 종류가 몇 개인지 알 수 있습니다. <strong>데이터 → 값 목록</strong>을 누르면 각 값과 출현 횟수가 새 탭에 표시됩니다.</p>
-          <a class="preview" href="screens/values.png">
-            <img src="screens/values.png" width="1220" height="780" loading="lazy" alt="라벨 목록에서 p와 q가 각각 2건씩 표시됩니다.">
+          <a class="preview" href="screens/values-ko.png">
+            <img src="screens/values-ko.png" width="1220" height="780" loading="lazy" alt="라벨 목록에서 p와 q가 각각 2건씩 표시됩니다.">
             화면 확대 <span aria-hidden="true">↗</span>
           </a>
           <p><code>q</code>가 있는 행을 선택하고 <strong>일치하는 행</strong>을 누르면 원본의 두 행을 확인할 수 있습니다. 셀을 두 번 클릭하면 긴 내용도 끝까지 읽을 수 있습니다.</p>
@@ -102,16 +102,16 @@
               <tr><td>タグ</td><td>ラベル</td><td lang="ko">고유값 수</td></tr>
             </tbody>
           </table>
-          <a class="preview" href="screens/compare.png">
-            <img src="screens/compare.png" width="1220" height="780" loading="lazy" alt="집계 후 비교 설정. 세 열을 키로 사용해 개수와 점수의 합계, 라벨의 종류 수를 구합니다.">
+          <a class="preview" href="screens/compare-ko.png">
+            <img src="screens/compare-ko.png" width="1220" height="780" loading="lazy" alt="집계 후 비교 설정. 세 열을 키로 사용해 개수와 점수의 합계, 라벨의 종류 수를 구합니다.">
             화면 확대 <span aria-hidden="true">↗</span>
           </a>
         </section>
         <section id="result">
           <h2>차이가 나는 그룹의 상세 내역 확인하기</h2>
           <p><strong>비교 실행</strong>을 누르면 키 조합별로 한 행씩 총 두 행이 표시됩니다. <strong>차이</strong>는 오른쪽 값에서 왼쪽 값을 뺀 결과입니다.</p>
-          <a class="preview" href="screens/result.png">
-            <img src="screens/result.png" width="1220" height="780" loading="lazy" alt="집계 비교 결과. 01, a, x 그룹은 왼쪽 2행과 오른쪽 3행, 01, a, y 그룹은 양쪽 모두 1행입니다.">
+          <a class="preview" href="screens/result-ko.png">
+            <img src="screens/result-ko.png" width="1220" height="780" loading="lazy" alt="집계 비교 결과. 01, a, x 그룹은 왼쪽 2행과 오른쪽 3행, 01, a, y 그룹은 양쪽 모두 1행입니다.">
             화면 확대 <span aria-hidden="true">↗</span>
           </a>
           <p><code>01, a, x</code> 그룹의 수량은 왼쪽이 5, 오른쪽이 8로 차이는 +3입니다. 점수는 양쪽 모두 120입니다. 반면 <code>01, a, y</code> 그룹의 점수는 80에서 70으로 줄어 차이가 −10입니다. 오른쪽으로 스크롤하면 <code>01, a, x</code> 그룹의 태그 종류가 1개에서 2개로 늘어난 것도 확인할 수 있습니다.</p>
@@ -121,8 +121,8 @@
           <h2>복사하거나 다른 파일로 저장하기</h2>
           <p>일부 셀만 복사하려면 드래그로 범위를 선택한 후 Windows에서는 Ctrl+C, Mac에서는 Command+C를 누르세요. Shift도 함께 누르면 머리글까지 복사됩니다.</p>
           <p>표 전체를 저장하려면 원하는 탭에서 <strong>파일 → 내보내기</strong>를 누르세요. 선택 범위와 관계없이 모든 페이지에서 조건에 맞는 행의 모든 열을 현재 정렬 순서대로 내보냅니다. 행 수와 열 수를 확인하세요.</p>
-          <a class="preview" href="screens/export.png">
-            <img src="screens/export.png" width="1220" height="780" loading="lazy" alt="내보내기 화면의 행 수와 열 수, 머리글 및 UTF-8 BOM 설정, CSV 및 TSV 저장 버튼.">
+          <a class="preview" href="screens/export-ko.png">
+            <img src="screens/export-ko.png" width="1220" height="780" loading="lazy" alt="내보내기 화면의 행 수와 열 수, 머리글 및 UTF-8 BOM 설정, CSV 및 TSV 저장 버튼.">
             화면 확대 <span aria-hidden="true">↗</span>
           </a>
           <p>필요에 따라 <strong>머리글 포함</strong> 및 <strong>UTF-8 BOM 추가</strong> 옵션을 선택하세요. <strong>CSV 저장</strong> 또는 <strong>TSV 저장</strong>을 눌러 원본과 다른 이름으로 저장하세요.</p>

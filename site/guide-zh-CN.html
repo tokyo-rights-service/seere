@@ -31,8 +31,8 @@
       <a href="zh-CN.html">← seere 首页</a>
       <h1>seere <span>使用指南</span></h1>
       <p>先打开库存表，查看入库数量。然后比较两个列顺序不同的 CSV 文件，找出有差异的行。点击截图即可放大。</p>
-      <p>seere 默认使用电脑的系统语言。你可以点击右上角的齿轮，在“<span lang="en">Language</span>”菜单中选择简体中文、日语、英语或韩语。应用会记住你的选择。如果有打开的标签页，关闭所有标签页或重启应用后，新设置就会生效。本指南使用简体中文的按钮名称。截图以日语界面为例，练习文件中的列名也保留日文原名。</p>
-      <p>截图来自旧版。按 F10 打开菜单，用方向键选择命令，按 Enter 执行或按 Esc 关闭菜单。选择<strong>窗口 → 在新窗口中打开此表</strong>（Ctrl+Shift+N），即可在两个窗口中分别筛选同一张表。要汇总比较，请在同一窗口中打开两张表。</p>
+      <p>seere 默认使用电脑的系统语言。你可以点击右上角的齿轮，在“<span lang="en">Language</span>”菜单中选择简体中文、日语、英语或韩语。应用会记住你的选择。如果有打开的标签页，关闭所有标签页或重启应用后，新设置就会生效。截图使用简体中文界面，练习文件中的列名保留日文原名。</p>
+      <p>按 F10 打开菜单，用方向键选择命令，按 Enter 执行或按 Esc 关闭菜单。选择<strong>窗口 → 在新窗口中打开此表</strong>（Ctrl+Shift+N），即可在两个窗口中分别筛选同一张表。要汇总比较，请在同一窗口中打开两张表。</p>
       <div class="samples">
         <strong>练习文件</strong>
         <a href="examples/multiple-tables.tsv" download>multiple-tables.tsv ↓</a>
@@ -53,8 +53,8 @@
         <section id="open">
           <h2>打开表格</h2>
           <p>把 <code>multiple-tables.tsv</code> 拖入窗口，或点击 <strong>文件 → 打开文件</strong>选择文件。预览结束后，选择 <strong>表1</strong>。在 8 行数据下方，可以看到入库总数为 239，出库总数为 109。</p>
-          <a class="preview" href="screens/tables.png">
-            <img src="screens/tables.png" width="1220" height="780" alt="库存表中的表 1，列出了商品编号 001 至 008 的入库和出库数量，底部显示合计。">
+          <a class="preview" href="screens/tables-zh-CN.png">
+            <img src="screens/tables-zh-CN.png" width="1220" height="780" alt="库存表中的表 1，列出了商品编号 001 至 008 的入库和出库数量，底部显示合计。">
             放大截图 <span aria-hidden="true">↗</span>
           </a>
           <p><strong>表2</strong>列出实际盘点数量。点击 <strong>附加信息</strong>可查看创建日期等信息，点击 <strong>全部</strong>可查看原始行顺序。如果表格范围不对，请点击 <strong>编辑表格范围</strong>，指定行列范围和表头行数，再点击 <strong>添加表</strong>。</p>
@@ -67,8 +67,8 @@
         <section id="filter">
           <h2>筛选数据并查看合计</h2>
           <p>关闭库存表标签页，依次打开 <code>left.csv</code> 和 <code>right.csv</code>。选择 <code>right.csv</code> 标签页，4 行数据的 <strong lang="ja">個数</strong>（数量）合计为 12。点击 <strong lang="ja">タイプ</strong>（类型）列的表头，将条件设为 <strong>包含</strong>，输入 <code>x</code>，再点击 <strong>应用</strong>。筛选后剩下 3 行，合计为 8。</p>
-          <a class="preview" href="screens/filtered.png">
-            <img src="screens/filtered.png" width="1220" height="780" loading="lazy" alt="类型为 x 的 3 行数据，数量分别为 2、2、4，合计为 8，分数合计为 120。">
+          <a class="preview" href="screens/filtered-zh-CN.png">
+            <img src="screens/filtered-zh-CN.png" width="1220" height="780" loading="lazy" alt="类型为 x 的 3 行数据，数量分别为 2、2、4，合计为 8，分数合计为 120。">
             放大截图 <span aria-hidden="true">↗</span>
           </a>
           <p>数值列默认开启 <strong>合计</strong>，统计范围包括所有页面中符合条件的行。对于 <code>01</code> 这样的编码，请取消勾选 <strong>视为数字</strong>，以便按文本区分带前导零的编码。</p>
@@ -81,8 +81,8 @@
         <section id="values">
           <h2>统计每个值的出现次数</h2>
           <p>在 <code>right.csv</code> 中点击 <strong>清除列筛选</strong>，恢复显示全部 4 行。选中 <strong lang="ja">ラベル</strong>（标签）列，勾选 <strong>唯一值数</strong>，查看除空白外共有多少种值。点击 <strong>数据 → 值列表</strong>，即可在新标签页中查看每个值及其出现次数。</p>
-          <a class="preview" href="screens/values.png">
-            <img src="screens/values.png" width="1220" height="780" loading="lazy" alt="标签列表中，p 和 q 各出现 2 次。">
+          <a class="preview" href="screens/values-zh-CN.png">
+            <img src="screens/values-zh-CN.png" width="1220" height="780" loading="lazy" alt="标签列表中，p 和 q 各出现 2 次。">
             放大截图 <span aria-hidden="true">↗</span>
           </a>
           <p>选中 <code>q</code> 所在的行，点击 <strong>匹配行</strong>即可查看原表中对应的两行数据。双击单元格可以查看较长内容的全文。</p>
@@ -102,16 +102,16 @@
               <tr><td>タグ</td><td>ラベル</td><td lang="zh-CN">唯一值数</td></tr>
             </tbody>
           </table>
-          <a class="preview" href="screens/compare.png">
-            <img src="screens/compare.png" width="1220" height="780" loading="lazy" alt="汇总比较设置。使用 3 列作为分组键，分别计算数量和分数的合计，并统计标签种类数。">
+          <a class="preview" href="screens/compare-zh-CN.png">
+            <img src="screens/compare-zh-CN.png" width="1220" height="780" loading="lazy" alt="汇总比较设置。使用 3 列作为分组键，分别计算数量和分数的合计，并统计标签种类数。">
             放大截图 <span aria-hidden="true">↗</span>
           </a>
         </section>
         <section id="result">
           <h2>查看有差异的分组明细</h2>
           <p>点击 <strong>开始比较</strong>，每种分组键组合显示一行，共两行。<strong>差值</strong>是右侧的值减去左侧的值。</p>
-          <a class="preview" href="screens/result.png">
-            <img src="screens/result.png" width="1220" height="780" loading="lazy" alt="汇总比较结果。01、a、x 组左侧有 2 行，右侧有 3 行。01、a、y 组两侧各有 1 行。">
+          <a class="preview" href="screens/result-zh-CN.png">
+            <img src="screens/result-zh-CN.png" width="1220" height="780" loading="lazy" alt="汇总比较结果。01、a、x 组左侧有 2 行，右侧有 3 行。01、a、y 组两侧各有 1 行。">
             放大截图 <span aria-hidden="true">↗</span>
           </a>
           <p><code>01, a, x</code> 组的数量左侧为 5，右侧为 8，差值为 +3。两侧的分数都是 120。<code>01, a, y</code> 组的分数则从 80 降至 70，差值为 −10。向右滚动，还可以看到 <code>01, a, x</code> 组的标签种类从 1 种增加到了 2 种。</p>
@@ -121,8 +121,8 @@
           <h2>复制数据或另存为新文件</h2>
           <p>如果只需要部分单元格，拖动鼠标选中范围，在 Windows 上按 Ctrl+C，在 Mac 上按 Command+C。同时按住 Shift 键可以连同表头一起复制。</p>
           <p>要保存整张表格，请在相应的标签页点击 <strong>文件 → 导出</strong>。无论当前选中了哪些单元格，都会按当前顺序导出所有页面中符合条件的行，包含所有列。请核对行数和列数。</p>
-          <a class="preview" href="screens/export.png">
-            <img src="screens/export.png" width="1220" height="780" loading="lazy" alt="导出筛选结果的窗口，显示行数和列数、表头和 UTF-8 BOM 选项，以及保存为 CSV 或 TSV 的按钮。">
+          <a class="preview" href="screens/export-zh-CN.png">
+            <img src="screens/export-zh-CN.png" width="1220" height="780" loading="lazy" alt="导出筛选结果的窗口，显示行数和列数、表头和 UTF-8 BOM 选项，以及保存为 CSV 或 TSV 的按钮。">
             放大截图 <span aria-hidden="true">↗</span>
           </a>
           <p>根据需要勾选 <strong>包含标题行</strong>和 <strong>添加 UTF-8 BOM</strong>。点击 <strong>保存 CSV</strong>或 <strong>保存 TSV</strong>，使用与原文件不同的名称保存。</p>
