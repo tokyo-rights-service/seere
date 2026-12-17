@@ -10,14 +10,14 @@ seere supports **English, Japanese, Simplified Chinese and Korean**. It follows 
 
 ## Installation
 
-**[Windows preview 0.1.5-preview.6](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.6)** includes x64 and ARM64 installers and SHA-256 checksums. The app displays version 0.1.5.
+**[Windows preview 0.1.5-preview.7](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.7)** includes x64 and ARM64 installers and SHA-256 checksums. The app displays version 0.1.5.
 
 Both installers are unsigned. Windows may warn about an unknown publisher or block installation. Keep Windows protections enabled and test with copies of trusted, non-sensitive data. This preview requires manual updates. Signed installers and the Mac download are still in preparation.
 
 | Computer | Package | Checksum |
 | --- | --- | --- |
-| 64-bit Windows on Intel or AMD | [Download x64](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.6/seere-0.1.5-preview.6-windows-x64-setup.exe) | [x64 SHA-256](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.6/seere-0.1.5-preview.6-windows-x64-setup.exe.sha256) |
-| Windows on Arm | [Download ARM64](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.6/seere-0.1.5-preview.6-windows-arm64-setup.exe) | [ARM64 SHA-256](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.6/seere-0.1.5-preview.6-windows-arm64-setup.exe.sha256) |
+| 64-bit Windows on Intel or AMD | [Download x64](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.7/seere-0.1.5-preview.7-windows-x64-setup.exe) | [x64 SHA-256](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.7/seere-0.1.5-preview.7-windows-x64-setup.exe.sha256) |
+| Windows on Arm | [Download ARM64](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.7/seere-0.1.5-preview.7-windows-arm64-setup.exe) | [ARM64 SHA-256](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.7/seere-0.1.5-preview.7-windows-arm64-setup.exe.sha256) |
 | Mac with Apple silicon | ARM64 disk image (planned) | — |
 
 Install the Windows package for your processor and launch seere from the Start menu. On macOS, open the DMG and drag seere to Applications. Intel Macs are outside the supported target list.
@@ -30,9 +30,13 @@ Press **F10** to open the menus. Use the arrow keys to move, **Enter** to run a 
 
 Use **Ctrl+B** to browse folders and **Ctrl+F** to focus the selected column’s filter. **Data** contains sorting, value lists and comparisons. **Window → Open table in another window** (**Ctrl+Shift+N**) starts with the same table and filters. Each window has its own selection, tabs and comparison inputs. If you close the main window first, the most recently created remaining window takes its place.
 
+Drop a folder onto seere or press **Ctrl+Shift+O** to add it. Click a file, or type in the folder filter, use **↑** or **↓** to select a file and press **Enter**. Selecting an open file returns to its tab in that window. **Reveal active file** clears the filter and expands the path to the current file.
+
+The Windows preview remembers each window’s size, position and maximized state. Reopening a table in another window reuses a saved placement. Documents and folders are not reopened at startup. On Wayland, the compositor controls window placement.
+
 ## Open a table in nisaba
 
-Choose **Open in nisaba** in the toolbar or **File** menu to open a saved CSV, TSV or delimited TXT file at the selected source cell. The editor is optional. Choose **Settings → Locate nisaba** to select its executable if automatic detection fails. Start seere and a compatible version of nisaba to use the local connection. A path-only legacy launch cannot transfer the cursor or import settings.
+Choose **Open in nisaba** in the toolbar or **File** menu to open a saved CSV, TSV or delimited TXT file at the selected source cell. Saving in nisaba updates the original file. The editor is optional. If seere cannot connect, choose **Locate nisaba** in the message or under **Settings**, select the executable and try **Open in nisaba** again. A path-only legacy launch cannot transfer the cursor or import settings.
 
 **File → Copy selection to nisaba** creates an unsaved TSV from the current selection (up to 8 MiB). For workbooks, only the selected values are copied. Missing cells become blanks. Formulas use their saved values. When nisaba saves a linked file, choose **Reload in a new tab** to check the new data. The earlier tab keeps its existing view and filters.
 

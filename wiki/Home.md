@@ -2,7 +2,7 @@
 
 Use seere to inspect local CSV, TSV, delimited TXT and XLSX files, total a filtered column or compare two tables. The viewer opens source files read-only.
 
-This guide uses the **English** interface in [Windows preview 0.1.5-preview.6](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.6). The sample files keep their original Japanese column names. See [Installation](Installation.md) to choose the x64 or ARM64 installer. Both installers are unsigned and require manual updates.
+This guide uses the **English** interface in [Windows preview 0.1.5-preview.7](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.7). The sample files keep their original Japanese column names. See [Installation](Installation.md) to choose the x64 or ARM64 installer. Both installers are unsigned and require manual updates.
 
 ## Choose your language
 
@@ -14,6 +14,8 @@ Press **F10** to open the menus. Use the arrow keys to choose a command, **Enter
 
 Use **Window → Open table in another window** (**Ctrl+Shift+N**) to try different filters on the same table side by side. Each window has its own tabs and selection. For **Data → Compare totals**, open both tables in the same window.
 
+The Windows preview remembers the size, position and maximized state of each window. When you restart seere, the main window returns to its saved position. Open a table in another window to reuse that window’s placement. Files and folders stay closed until you open them.
+
 ## Try a filtered total
 
 1. Save [left.csv](https://github.com/tokyo-rights-service/seere/blob/main/examples/left.csv) using GitHub's **Download raw file** button. Drag the file into seere or use **File → Open files**. Choose UTF-8 if prompted.
@@ -23,7 +25,7 @@ Use **Window → Open table in another window** (**Ctrl+Shift+N**) to try differ
 
 ## Find a task
 
-- [Open files and correct import errors](Opening-files.md)
+- [Browse folders, open files in nisaba and correct import errors](Opening-files.md)
 - [Keep leading zeros, filter rows and inspect distinct values](Working-with-columns.md)
 - [Compare groups and trace a difference back to its rows](Comparing-tables.md)
 - [Copy a range or export all matches](Copying-and-exporting.md)

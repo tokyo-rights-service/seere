@@ -54,10 +54,10 @@ pub fn show(ui: &mut Ui, artwork: &egui::TextureHandle) -> bool {
                 )
             } else {
                 tr!(
-                    "ファイルをここにドロップ",
-                    "Drop files here",
-                    "将文件拖放到此处",
-                    "여기에 파일을 끌어다 놓으세요"
+                    "ファイルやフォルダをここにドロップ",
+                    "Drop files or folders here",
+                    "将文件或文件夹拖放到此处",
+                    "여기에 파일이나 폴더를 끌어다 놓으세요"
                 )
             })
             .size(title_size)

@@ -1,7 +1,7 @@
 //! A viewport owns its tabs and dialogs. Only the data workers, preferences,
 //! source-file protection and the authenticated bridge span all viewports.
 use super::*;
-use egui::{ViewportBuilder, ViewportId};
+use egui::ViewportId;
 
 pub(super) struct Shared {
     pub languages: Languages,
@@ -16,11 +16,18 @@ pub struct Desktop {
 }
 
 impl Desktop {
-    pub fn new(ctx: &Context, queue: Queue, files: Vec<PathBuf>, languages: Languages) -> Self {
+    pub fn new(
+        ctx: &Context,
+        queue: Queue,
+        files: Vec<PathBuf>,
+        languages: Languages,
+        placement: Placement,
+    ) -> Self {
         setup(ctx);
         let mut main = App::new(Rc::new(queue), nisaba::Link::new(), ViewportId::ROOT);
+        main.placement = placement;
         for path in files {
-            main.open(ctx, path, Default::default());
+            main.open_path(ctx, path);
         }
         Self {
             windows: vec![main],
@@ -45,6 +52,7 @@ impl Desktop {
         if self.shared.about == next.viewport {
             self.shared.about = ViewportId::ROOT;
         }
+        std::mem::swap(&mut next.placement, &mut self.windows[0].placement);
         next.viewport = ViewportId::ROOT;
         next.link.take_server(&mut self.windows[0].link);
         self.windows[0] = next;
@@ -105,6 +113,7 @@ impl Desktop {
 
 impl eframe::App for Desktop {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        self.windows[0].placement.track(ctx);
         if ctx.input(|i| i.viewport().close_requested()) {
             self.close_main(ctx);
         }
@@ -129,11 +138,13 @@ impl eframe::App for Desktop {
             let id = self.windows[i].viewport;
             let close = ctx.show_viewport_immediate(
                 id,
-                ViewportBuilder::default()
-                    .with_title("seere")
-                    .with_inner_size([1100., 710.])
-                    .with_min_inner_size([500., 480.]),
+                self.windows[i]
+                    .placement
+                    .builder
+                    .clone()
+                    .with_title("seere"),
                 |ctx, _| {
+                    self.windows[i].placement.track(ctx);
                     if ctx.input(|i| i.viewport().close_requested()) {
                         return true;
                     }
@@ -169,6 +180,10 @@ impl eframe::App for Desktop {
                 child.active = tab.id;
                 child.tabs.push(tab);
                 ctx.memory_mut(|m| m.close_popup());
+                let slot = (1..)
+                    .find(|slot| self.windows.iter().all(|w| w.placement.slot != *slot))
+                    .unwrap();
+                child.placement = Placement::load(slot, ctx.zoom_factor());
                 self.last_active = child.viewport;
                 self.windows.push(child);
                 ctx.request_repaint();
@@ -209,6 +224,7 @@ mod tests {
             Queue::start()?,
             vec![],
             Languages::new(None, Language::Ja),
+            Placement::default(),
         );
         let root = &app.windows[0];
         let id = ViewportId::from_hash_of("other");

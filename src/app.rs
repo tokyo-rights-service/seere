@@ -9,6 +9,7 @@ mod nisaba;
 mod tables;
 use crate::headings::Headings;
 use crate::i18n::{self, Language, Languages};
+use crate::placement::Placement;
 use crate::{ImportOptions, compare_ui::CompareUi, engine::*, grid::Grid, jobs::*, welcome};
 use eframe::egui::{self, Button, Color32, ComboBox, Context, Key, RichText, Ui};
 use std::path::PathBuf;
@@ -180,6 +181,18 @@ fn protected_sources(tabs: &[Tab]) -> Vec<PathBuf> {
     paths.into_iter().collect()
 }
 impl Tab {
+    // Imports resolve the original path on the worker. Keep derived tables
+    // out of the folder selection even when they refer to just one input.
+    fn file_path(&self) -> Option<&std::path::Path> {
+        let path = self.path.as_deref()?;
+        Some(
+            self.current
+                .as_ref()
+                .and_then(|s| s.table.source.first())
+                .map_or(path, PathBuf::as_path),
+        )
+    }
+
     fn new(id: u64, title: String) -> Self {
         Self {
             id,
@@ -876,6 +889,7 @@ fn pager(tab: &mut Tab, ui: &mut Ui, s: &Snapshot) -> Option<Action> {
 }
 pub struct App {
     link: nisaba::Link,
+    placement: Placement,
     viewport: egui::ViewportId,
     chrome: chrome::Chrome,
     spawn: Option<Tab>,
@@ -896,6 +910,7 @@ impl App {
     fn new(queue: Rc<Queue>, link: nisaba::Link, viewport: egui::ViewportId) -> Self {
         Self {
             link,
+            placement: Placement::default(),
             viewport,
             chrome: Default::default(),
             spawn: None,
@@ -913,6 +928,40 @@ impl App {
             open_by_path: false,
         }
     }
+    fn open_path(&mut self, ctx: &Context, path: PathBuf) {
+        if path.is_dir() {
+            self.chrome.add_folder(path);
+        } else {
+            self.open(ctx, path, ImportOptions::default());
+        }
+    }
+
+    fn select_file(&mut self, ctx: &Context, path: PathBuf) {
+        // Keep the current sheet, filters and cursor. An explicit File >
+        // Open can still create a separate snapshot of the same file.
+        let existing = self
+            .tabs
+            .iter()
+            .filter(|t| {
+                let Some(file) = t.file_path() else {
+                    return false;
+                };
+                if t.current.is_some() {
+                    return file == path;
+                }
+                // While the worker is still reading, only the original
+                // argument (possibly relative or non-verbatim) is available.
+                t.pending.is_some()
+                    && (file == path || file.canonicalize().is_ok_and(|p| p == path))
+            })
+            .max_by_key(|t| t.id == self.active);
+        if let Some(tab) = existing {
+            self.active = tab.id;
+        } else {
+            self.open(ctx, path, ImportOptions::default());
+        }
+    }
+
     fn open(&mut self, ctx: &Context, path: PathBuf, opts: ImportOptions) {
         self.seq += 1;
         let mut tab = Tab::new(
@@ -976,7 +1025,7 @@ impl App {
                 }
             });
             if let Some(path) = path {
-                self.open(ctx, path, ImportOptions::default());
+                self.open_path(ctx, path);
                 self.open_by_path = false;
             }
         }
@@ -1171,7 +1220,7 @@ impl App {
         if !self.saving && !self.comparing && !self.tabs.iter().any(|t| t.tables.ui.visible()) {
             for f in ctx.input(|i| i.raw.dropped_files.clone()) {
                 if let Some(path) = f.path {
-                    self.open(ctx, path, ImportOptions::default());
+                    self.open_path(ctx, path);
                 }
             }
         }
@@ -1516,7 +1565,13 @@ mod tests {
             .from_path(&path)?;
         let names = expected.headers()?.clone();
         let ctx = Context::default();
-        let mut desktop = Desktop::new(&ctx, Queue::start()?, vec![], Languages::new(None, lang));
+        let mut desktop = Desktop::new(
+            &ctx,
+            Queue::start()?,
+            vec![],
+            Languages::new(None, lang),
+            Placement::default(),
+        );
         let mut frame = eframe::Frame::_new_kittest();
         let mut input = egui::RawInput {
             dropped_files: vec![egui::DroppedFile {
@@ -1598,6 +1653,21 @@ mod tests {
             names.len()
         );
         Ok(numeric)
+    }
+
+    #[test]
+    fn folder_selection_matches_pending_relative_import() -> anyhow::Result<()> {
+        let ctx = Context::default();
+        let path = PathBuf::from("examples/left.csv");
+        let mut app = App::new(
+            Rc::new(Queue::start()?),
+            nisaba::Link::new(),
+            egui::ViewportId::ROOT,
+        );
+        app.open_path(&ctx, path.clone());
+        app.select_file(&ctx, path.canonicalize()?);
+        assert_eq!(app.tabs.len(), 1);
+        Ok(())
     }
 
     #[test]

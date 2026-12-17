@@ -296,8 +296,7 @@ impl App {
             Path => self.open_by_path = true,
             Folder => {
                 if let Some(p) = rfd::FileDialog::new().pick_folder() {
-                    self.chrome.sidebar.add(p);
-                    self.chrome.set_folders(true);
+                    self.chrome.add_folder(p);
                 }
             }
             Sidebar => {
@@ -306,7 +305,7 @@ impl App {
                     && self.chrome.sidebar.is_empty()
                     && let Some(parent) = self
                         .index()
-                        .and_then(|i| self.tabs[i].path.as_ref()?.parent())
+                        .and_then(|i| self.tabs[i].file_path()?.parent())
                 {
                     self.chrome.sidebar.add(if parent.as_os_str().is_empty() {
                         PathBuf::from(".")
@@ -386,6 +385,13 @@ fn step(cursor: Option<usize>, count: usize, key: Key) -> Option<usize> {
     })
 }
 impl Chrome {
+    pub(super) fn add_folder(&mut self, path: PathBuf) {
+        self.sidebar.add(path);
+        // Startup arguments arrive before we know the window width.
+        self.folders = true;
+        self.narrow_folders = true;
+    }
+
     fn show_folders(&self) -> bool {
         if self.narrow {
             self.narrow_folders
@@ -769,7 +775,7 @@ impl App {
                     });
             });
         if self.chrome.show_folders() {
-            let active = self.index().and_then(|i| self.tabs[i].path.as_deref());
+            let active = self.index().and_then(|i| self.tabs[i].file_path());
             let width = (ctx.screen_rect().width() * 0.32).clamp(168., 232.);
             let side = egui::SidePanel::left(self.viewport.0.with("folders"))
                 .frame(egui::Frame::NONE)
@@ -783,7 +789,7 @@ impl App {
                     self.chrome.sidebar.show(ui, active)
                 });
             if let Some(path) = side.inner {
-                self.open(ctx, path, Default::default());
+                self.select_file(ctx, path);
             }
         }
         self.tab_bar(ctx, &mut cmd);

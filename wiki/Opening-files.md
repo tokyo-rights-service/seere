@@ -2,6 +2,20 @@
 
 Drag one or more files into the window, choose **File → Open files** or use **File → Enter a path**. Each file opens in a separate tab. During **Preview**, the row count and column types are still provisional. Wait for import to finish before using totals, comparison or export. Use **Stop** to cancel a running job.
 
+## Choose a file from a folder
+
+Drop a folder into seere or choose **File → Add folder** (**Ctrl+Shift+O**). Press **Ctrl+B** to show or hide the sidebar. Click a folder to expand it and a file to open it.
+
+Type part of a filename in **Filter** to narrow the list in expanded folders. Press **↓** to select the first matching file or **↑** for the last. Use the arrow keys to move through the list and press **Enter** to open the selected file. Press **Esc** to clear the filter.
+
+Selecting an open file returns to its tab in the same window, preserving your filters and selection. To load a fresh copy from disk in a separate tab, use **File → Open files**. To find the current file in the sidebar, click **Reveal active file**. This clears the folder filter and expands the path to the file.
+
+## Open a source cell in nisaba
+
+Select a cell in a saved CSV, TSV or comma- or tab-delimited TXT file. Choose **File → Open in nisaba**. A compatible version of the optional editor can locate the original cell even after you filter or sort the table. Saving in nisaba updates the original file.
+
+If seere cannot connect, click **Locate nisaba** in the message or under **Settings**. Select `nisaba.exe` and choose **Open in nisaba** again. For XLSX values, use **File → Copy selection to nisaba** to create an unsaved TSV.
+
 ## Find the tables in a file
 
 **Detect tables** is on by default. Open a file once and choose a table inside its tab. In an XLSX workbook, use the sheet selector beside **Import settings** to change worksheets. Opening a new sheet reads it from disk. Previously opened sheets stay available in the tab.

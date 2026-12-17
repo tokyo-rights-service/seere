@@ -19,6 +19,7 @@ pub(super) struct Link {
     executable: Rc<std::cell::RefCell<Option<PathBuf>>>,
     receiving: bool,
     verified: Option<(PathBuf, String)>,
+    offer_location: bool,
     message: String,
 }
 
@@ -105,6 +106,7 @@ impl Link {
         Self {
             receiving: server.is_some(),
             verified: None,
+            offer_location: false,
             server,
             work: None,
             sending: None,
@@ -122,6 +124,7 @@ impl Link {
             server: None,
             receiving: self.receiving,
             verified: None,
+            offer_location: false,
             work: None,
             sending: None,
             executable: self.executable.clone(),
@@ -159,6 +162,7 @@ impl Link {
         let exe = self.executable.borrow().clone();
         let (tx, rx) = mpsc::channel();
         self.sending = Some(rx);
+        self.offer_location = false;
         self.message.clear();
         std::thread::spawn(move || {
             let _ = tx.send(bridge::send(Peer::Seere, exe, request));
@@ -395,22 +399,16 @@ impl App {
             ctx.request_repaint_after(Duration::from_millis(180));
         }
         if let Some(tx) = &self.link.sending {
-            let done = match tx.try_recv() {
-                Err(mpsc::TryRecvError::Empty) => None,
-                Ok(Ok(r)) => Some(response(&r)),
-                _ => Some(
-                    tr!(
-                        "nisaba に接続できません。実行ファイルを指定してください。",
-                        "Cannot reach nisaba. Select its executable.",
-                        "无法连接到 nisaba。请选择可执行文件。",
-                        "nisaba에 연결할 수 없습니다. 실행 파일을 선택하세요."
-                    )
-                    .into(),
-                ),
-            };
-            if let Some(message) = done {
-                self.link.message = message;
-                self.link.sending = None;
+            match tx.try_recv() {
+                Err(mpsc::TryRecvError::Empty) => {}
+                Ok(Ok(r)) => {
+                    self.link.message = response(&r);
+                    self.link.sending = None;
+                }
+                _ => {
+                    self.link.offer_location = true;
+                    self.link.sending = None;
+                }
             }
         }
         if let Some(w) = &self.link.work
@@ -513,6 +511,21 @@ impl App {
         if let Some(path) = exe {
             ui.label(path.display().to_string());
         }
+        self.locate_nisaba(ui);
+        if ui
+            .button(tr!(
+                "自動検出",
+                "Detect automatically",
+                "自动检测",
+                "자동 감지"
+            ))
+            .clicked()
+        {
+            self.set_executable(None);
+        }
+    }
+
+    fn locate_nisaba(&mut self, ui: &mut Ui) {
         if ui
             .button(tr!(
                 "nisaba の場所を指定…",
@@ -524,17 +537,6 @@ impl App {
             && let Some(path) = rfd::FileDialog::new().pick_file()
         {
             self.set_executable(Some(path));
-        }
-        if ui
-            .button(tr!(
-                "自動検出",
-                "Detect automatically",
-                "自动检测",
-                "자동 감지"
-            ))
-            .clicked()
-        {
-            self.set_executable(None);
         }
     }
 
@@ -551,6 +553,7 @@ impl App {
             .into();
             return;
         }
+        self.link.offer_location = false;
         *self.link.executable.borrow_mut() = path.clone();
         if pick_path(path).is_err() {
             self.link.message = tr!(
@@ -564,6 +567,20 @@ impl App {
     }
 
     pub(super) fn link_notice(&mut self, ui: &mut Ui) {
+        if self.link.offer_location {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(tr!(
+                    "nisaba に接続できません。起動状況や場所を確認してください。",
+                    "Cannot reach nisaba. Check that it is running or locate the app.",
+                    "无法连接到 nisaba。请检查运行状态或指定其位置。",
+                    "nisaba에 연결할 수 없습니다. 실행 상태나 위치를 확인하세요."
+                ));
+                self.locate_nisaba(ui);
+                if ui.small_button("×").clicked() {
+                    self.link.offer_location = false;
+                }
+            });
+        }
         if self.link.busy() || !self.link.message.is_empty() {
             ui.horizontal_wrapped(|ui| {
                 if self.link.busy() {
@@ -711,6 +728,57 @@ mod tests {
     }
 
     #[test]
+    fn folder_selection_reuses_the_tab_and_sends_the_original_cell() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let ctx = Context::default();
+        let mut desktop = Desktop::new(
+            &ctx,
+            Queue::start()?,
+            vec![dir.path().to_owned()],
+            Languages::new(None, Language::Ja),
+            Placement::default(),
+        );
+        let app = &mut desktop.windows[0];
+        assert!(app.tabs.is_empty() && app.chrome.folders && !app.chrome.sidebar.is_empty());
+        let path = dir.path().canonicalize()?.join("連携 テスト.csv");
+        let data = "id,title,note\r\n001,\"秋\r\n風\",\r\n002,星,末尾";
+        fs::write(&path, data)?;
+        app.select_file(&ctx, path.clone());
+        app.select_file(&ctx, path.clone());
+        let start = std::time::Instant::now();
+        while app.tabs[0].pending.is_some() {
+            ensure!(
+                start.elapsed() < Duration::from_secs(15),
+                "import timed out"
+            );
+            app.tabs[0].poll();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(app.tabs[0].error.is_empty(), "{}", app.tabs[0].error);
+        app.tabs[0].grid.focus_row(1, 1);
+        let sub = dir.path().join("other");
+        fs::create_dir(&sub)?;
+        let second = sub.join(path.file_name().unwrap());
+        fs::write(&second, "a,b\n3,4")?;
+        app.select_file(&ctx, second.canonicalize()?);
+        app.select_file(&ctx, path.clone());
+        assert_eq!(app.tabs.len(), 2);
+        let Request::Open(s) = app.tabs[app.index().unwrap()].to_nisaba()? else {
+            panic!("expected original");
+        };
+        assert_eq!(s.path, path);
+        assert_eq!(s.sha256, hash(data));
+        assert_eq!((s.header, s.line, s.column), (Some(1), Some(4), Some(2)));
+        let (tx, rx) = mpsc::channel();
+        app.link.sending = Some(rx);
+        tx.send(Err(anyhow::anyhow!("not installed"))).unwrap();
+        app.poll_link(&ctx);
+        assert!(!app.link.busy() && app.link.offer_location);
+        assert_eq!(fs::read_to_string(path)?, data);
+        Ok(())
+    }
+
+    #[test]
     fn another_windows_unpublished_reload_is_protected_against_export() -> Result<()> {
         use crate::export::{self, Destination};
         let dir = tempfile::tempdir()?;
@@ -723,6 +791,7 @@ mod tests {
             Queue::start()?,
             vec![],
             Languages::new(None, Language::Ja),
+            Placement::default(),
         );
         let main = &app.windows[0];
         let mut other = App::new(

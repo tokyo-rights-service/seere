@@ -15,6 +15,7 @@ mod export;
 mod grid;
 mod headings;
 mod parts_ui;
+mod placement;
 mod structure;
 #[derive(Clone, Debug)]
 pub struct ImportOptions {
@@ -60,15 +61,13 @@ fn main() -> eframe::Result<()> {
         .skip(1)
         .map(std::path::PathBuf::from)
         .collect::<Vec<_>>();
+    let placement = placement::Placement::load(0, 1.);
     let options = eframe::NativeOptions {
-        viewport: eframe::egui::ViewportBuilder::default()
-            .with_icon(eframe::egui::IconData {
-                rgba: include_bytes!(concat!(env!("OUT_DIR"), "/icon.rgba")).to_vec(),
-                width: 256,
-                height: 256,
-            })
-            .with_inner_size([1220., 780.])
-            .with_min_inner_size([500., 480.]),
+        viewport: placement.builder.clone().with_icon(eframe::egui::IconData {
+            rgba: include_bytes!(concat!(env!("OUT_DIR"), "/icon.rgba")).to_vec(),
+            width: 256,
+            height: 256,
+        }),
         ..Default::default()
     };
     eframe::run_native(
@@ -81,6 +80,7 @@ fn main() -> eframe::Result<()> {
                 queue,
                 files,
                 languages,
+                placement,
             )))
         }),
     )
