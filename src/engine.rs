@@ -609,6 +609,13 @@ impl DecimalSum {
     }
 }
 
+/// Summary lines end in a decimal or a status message. Keep the original
+/// digits and scale, regardless of the language or a partial-result prefix.
+pub fn summary_number(line: &str) -> Option<&str> {
+    let (_, value) = line.rsplit_once(' ')?;
+    decimal_shape(value).map(|_| value)
+}
+
 fn decimal_shape(text: &str) -> Option<(usize, usize)> {
     let s = text.strip_prefix(['+', '-']).unwrap_or(text);
     let (a, b) = match s.split_once('.') {

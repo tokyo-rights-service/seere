@@ -56,6 +56,7 @@ pub struct Grid {
     detail: bool,
     detail_start: usize,
     warn_copy: bool,
+    copied_summary: Option<(egui::Id, f64)>,
     sections: Vec<Part>,
     follow_cursor: bool,
 }
@@ -737,6 +738,19 @@ impl Grid {
                         pos2(x, foot.top() + 4.0 + n as f32 * 19.0),
                         vec2(width, 19.0),
                     );
+                    let hit = rect.intersect(foot_painter.clip_rect());
+                    if hit.is_positive()
+                        && let Some(value) = crate::engine::summary_number(item)
+                    {
+                        self.summary_interaction(
+                            ui,
+                            &response,
+                            hit,
+                            id.with(("summary", n, item)),
+                            item,
+                            value,
+                        );
+                    }
                     label(&foot_painter, rect, item, number, colors.accent);
                 }
             }
@@ -755,6 +769,52 @@ impl Grid {
         );
         p.rect_stroke(frame, 0.0, line, egui::StrokeKind::Inside);
         self.dialogs(ui, response.id, rows, headings);
+    }
+
+    fn summary_interaction(
+        &mut self,
+        ui: &Ui,
+        grid: &egui::Response,
+        hit: Rect,
+        id: egui::Id,
+        item: &str,
+        value: &str,
+    ) {
+        let metric = ui
+            .interact(hit, id, Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        if metric.hovered() {
+            ui.painter().rect_filled(hit, 0.0, Colors::for_ui(ui).rule);
+        }
+        if metric.clicked() {
+            ui.ctx().copy_text(value.to_owned());
+            self.copied_summary = Some((metric.id, ui.input(|i| i.time)));
+            grid.request_focus();
+        }
+        if metric.hovered()
+            && self
+                .copied_summary
+                .is_some_and(|(id, at)| id == metric.id && ui.input(|i| i.time) - at < 1.0)
+        {
+            metric.show_tooltip_text(trf!(
+                "{value} をコピーしました",
+                "Copied {value}",
+                "已复制 {value}",
+                "{value} 복사됨"
+            ));
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_secs(1));
+        } else {
+            metric.on_hover_ui(|ui| {
+                ui.label(item);
+                ui.label(tr!(
+                    "クリックで数値をコピー",
+                    "Click to copy the number",
+                    "点击复制数值",
+                    "클릭하여 숫자 복사"
+                ));
+            });
+        }
     }
 
     fn select(&mut self, cell: Cell, extend: bool, selected: &mut usize) {
@@ -957,6 +1017,80 @@ mod tests {
         });
         assert!(output.platform_output.commands.is_empty());
         assert!(first.warn_copy && !second.warn_copy);
+    }
+
+    #[test]
+    fn clicking_summary_copies_only_the_clicked_number_and_preserves_selection() {
+        let ctx = egui::Context::default();
+        let mut grid = Grid::default();
+        grid.focus_row(0, 0);
+        let mut selected = 0;
+        let names = ["Item".into(), "Amount".into(), "Other".into()];
+        let rows = [(1, vec![Some("A".into()), None, None])];
+        let summary = [
+            String::new(),
+            "Partial Sum -12.00\nBlank 2".into(),
+            "Sum —\n合計 桁数超過".into(),
+        ];
+        let mut frame = |events| {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(640., 300.))),
+                events,
+                ..Default::default()
+            };
+            ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    grid.show(
+                        ui,
+                        Headings {
+                            names: &names,
+                            first: 1,
+                            excel: false,
+                        },
+                        &rows,
+                        &[false, true, true],
+                        &mut selected,
+                        &summary,
+                    );
+                });
+            })
+        };
+        let initial = frame(vec![]);
+        for (label, expected) in [
+            ("Partial Sum -12.00", Some("-12.00")),
+            ("Blank 2", Some("2")),
+            ("Sum —", None),
+            ("合計 桁数超過", None),
+        ] {
+            let pos = initial
+                .shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    egui::Shape::Text(t) if t.galley.text() == label => Some(s.clip_rect.center()),
+                    _ => None,
+                })
+                .unwrap();
+            let button = |pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            let output = frame(vec![
+                egui::Event::PointerMoved(pos),
+                button(true),
+                button(false),
+            ]);
+            let commands = expected.map(|v| egui::OutputCommand::CopyText(v.into()));
+            assert_eq!(
+                output.platform_output.commands,
+                commands.as_slice(),
+                "{label}"
+            );
+        }
+        assert_eq!(selected, 0);
+        assert_eq!(grid.cursor(), Some((0, 0)));
+        assert_eq!(grid.anchor, Some((0, 0)));
     }
 
     #[test]

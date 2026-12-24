@@ -6,6 +6,10 @@ Drag across cells, or select a cell and hold Shift while extending the selection
 
 A selection larger than 16 MiB cannot be copied. Select a smaller range or export the matching rows.
 
+## Copy a summary value
+
+Click a total or count in the summary row at the bottom of the table. Each line copies its own number, including the sign and decimal places. For example, clicking **Sum -12.00** copies `-12.00`. Your selection in the table stays in place.
+
 ## Save all matching rows
 
 1. Activate the tab you want to save. This can be an imported table, a distinct-value list, a comparison or a detail tab.
