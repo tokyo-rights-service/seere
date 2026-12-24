@@ -81,11 +81,15 @@ fn infer_delimiter(sample: &str, fallback: char, header: Option<usize>) -> char 
     const SAMPLE_ROWS: usize = 64;
     let mut best = (0, 0, false, 0);
     let mut delimiter = fallback;
-    for candidate in [',', '\t', ';', '|'] {
+    const CANDIDATES: [char; 4] = [',', '\t', ';', '|'];
+    for candidate in CANDIDATES {
         let mut counts = Vec::with_capacity(SAMPLE_ROWS);
         let (mut quoted, mut populated, mut count) = (false, false, 0);
-        for ch in sample.chars() {
+        let mut field_start = true;
+        let mut chars = sample.chars().peekable();
+        while let Some(ch) = chars.next() {
             if !quoted && matches!(ch, '\r' | '\n') {
+                field_start = true;
                 if populated {
                     counts.push(count);
                     if counts.len() == SAMPLE_ROWS {
@@ -96,10 +100,18 @@ fn infer_delimiter(sample: &str, fallback: char, header: Option<usize>) -> char 
                 }
             } else {
                 populated = true;
-                if ch == '"' {
-                    quoted = !quoted;
-                } else if !quoted && ch == candidate {
-                    count += 1;
+                if quoted {
+                    if ch == '"' && chars.next_if_eq(&'"').is_none() {
+                        quoted = false;
+                    }
+                } else {
+                    quoted = field_start && ch == '"';
+                    // Until the delimiter is known, protect quoted content
+                    // after any possible separator from competing candidates.
+                    field_start = CANDIDATES.contains(&ch);
+                    if ch == candidate {
+                        count += 1;
+                    }
                 }
             }
         }
@@ -291,19 +303,7 @@ impl Records<'_> {
                         self.line
                     ))
                 }
-                State::Bare if ch == '"' => {
-                    ensure!(
-                        self.value.is_empty(),
-                        trf!(
-                            "{}行目の引用符の位置が不正です。",
-                            "Misplaced quotation mark on line {}.",
-                            "第 {} 行的引号位置有误。",
-                            "{}행의 따옴표 위치가 잘못되었습니다.",
-                            self.line
-                        )
-                    );
-                    self.state = State::Quoted;
-                }
+                State::Bare if ch == '"' && self.value.is_empty() => self.state = State::Quoted,
                 State::Bare => self.value.push(ch),
             }
         }
@@ -600,14 +600,33 @@ mod tests {
     }
 
     #[test]
+    fn bare_quotes_do_not_hide_separators() {
+        for (separator, fallback) in [(',', '\t'), ('\t', ',')] {
+            let input = format!("12\"{separator}label\r\n");
+            for header in [Some(1), None] {
+                assert_eq!(infer_delimiter(&input, fallback, header), separator);
+            }
+        }
+    }
+
+    #[test]
+    fn bare_quotes_are_literal_in_headers_and_values() -> Result<()> {
+        for separator in [',', '\t'] {
+            let input = format!("size\"{separator}label\r\n12\"{separator}in\"side\r\n");
+            let events = parse(input.as_bytes(), standard())?;
+            assert_eq!(events.len(), 2);
+            assert!(
+                matches!(&events[0], Input::Header { names, .. } if names == &["size\"", "label"])
+            );
+            assert!(matches!(&events[1], Input::Row { line: 2, values }
+                if values == &[Some("12\"".into()), Some("in\"side".into())]));
+        }
+        Ok(())
+    }
+
+    #[test]
     fn malformed_input_is_rejected() {
-        for input in [
-            "a,b\n1",
-            "x\n\"unclosed",
-            "x\n\"closed\"oops",
-            "x\nin\"side",
-            "\r\n",
-        ] {
+        for input in ["a,b\n1", "x\n\"unclosed", "x\n\"closed\"oops", "\r\n"] {
             assert!(parse(input.as_bytes(), standard()).is_err(), "{input}");
         }
         let options = ImportOptions {
