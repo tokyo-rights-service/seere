@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 
 const origin = "https://seere.rights.tokyo";
 const live = process.argv.includes("--live");
-const previewVersion = "0.1.5-preview.9";
+const previewVersion = "0.1.5-preview.10";
 const releases = "https://github.com/tokyo-rights-service/seere/releases";
 const previewUrl = releases + "/tag/v" + previewVersion;
 const installers = ["x64", "ARM64"].map(cpu => ({
@@ -24,6 +24,7 @@ for (const file of ["README.md", "wiki/Installation.md"]) {
 }
 const locales = {
   ja: {
+    total: "合計 8",
     intro: ["誰でも無料", "オープンソース"],
     languages: ["日本語", "英語", "中国語（簡体字）", "韓国語"],
     labels: ["適用", "データ → 集計して比較"],
@@ -32,6 +33,7 @@ const locales = {
     nisaba: ["ファイル → nisaba で開く", "nisaba の場所を指定…"],
   },
   en: {
+    total: "Sum 8",
     intro: ["free for everyone", "open-source"],
     languages: ["Japanese", "English", "Simplified Chinese", "Korean"],
     labels: ["Apply", "Data → Compare totals"],
@@ -40,6 +42,7 @@ const locales = {
     nisaba: ["File → Open in nisaba", "Locate nisaba…"],
   },
   ko: {
+    total: "합계 8",
     intro: ["누구나 무료", "오픈 소스"],
     languages: ["일본어", "영어", "중국어 간체", "한국어"],
     labels: ["적용", "데이터 → 집계 비교"],
@@ -48,6 +51,7 @@ const locales = {
     nisaba: ["파일 → nisaba에서 열기", "nisaba 위치 선택…"],
   },
   "zh-CN": {
+    total: "合计 8",
     intro: ["任何人都可以免费", "开源"],
     languages: ["日语", "英语", "简体中文", "韩语"],
     labels: ["应用", "数据 → 汇总比较"],
@@ -96,7 +100,7 @@ try {
     const text = await element.innerText();
     for (const phrase of phrases) assert.ok(text.includes(phrase), text);
   }
-  for (const [lang, { intro, languages, labels, sidebar, table, nisaba }] of Object.entries(locales)) {
+  for (const [lang, { intro, languages, labels, sidebar, table, total, nisaba }] of Object.entries(locales)) {
     const home = (lang === "ja" ? "index" : lang) + ".html";
     const path = lang === "ja" ? "" : lang;
     await page.goto(live ? origin + "/" + path : pathToFileURL("site/" + home).href);
@@ -147,7 +151,8 @@ try {
       assert.equal(await page.locator('nav a[lang="' + other + '"]').getAttribute("href"), guide(other) + ".html");
     }
     for (const summary of await page.locator("summary").all()) await summary.click();
-    await checkCopy("#open", ["Ctrl+W", ...table]);
+    await checkCopy("#open", ["Ctrl+W", ...table, '"12"""']);
+    await checkCopy("#filter", [total]);
     await checkCopy("#open", ["Ctrl+Shift+O", "Ctrl+B", ...sidebar, "nisaba.exe", ...nisaba]);
     await checkWidths();
     const topics = page.locator(".manual nav a");

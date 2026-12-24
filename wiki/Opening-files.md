@@ -47,6 +47,8 @@ Open **Import settings** on the source tab. Change the settings, then choose **O
 | **Detect tables** | Clear this for a single table. Delimited text then requires matching field counts. |
 | **Has headers** | With detection off, the default header is row 1. Set a later row to skip introductory records, or clear the checkbox to include the first record as data and generate column names. |
 
+In CSV, TSV and delimited TXT files, seere keeps double quotes in the middle or at the end of an unquoted field such as `12"`. Inside a quoted field, write each double quote twice. For example, `"12"""` displays as `12"`.
+
 For delimited text, the header number counts nonempty records. A quoted field can include a line break. The **Source row** gutter identifies the starting line of each record, or the worksheet row for XLSX.
 
 ## Fix an import error

@@ -77,6 +77,7 @@
           <details>
             <summary>解决乱码或列错位问题，切换 Excel 工作表</summary>
             <p>打开 <strong>导入设置</strong>。对于 CSV、TSV 和带分隔符的 TXT 文件，选择字符编码和分隔符。对于 XLSX 文件，选择工作表。然后点击 <strong>在新标签页中打开</strong>。练习文件均使用 UTF-8 编码，TSV 用制表符分隔，CSV 用逗号分隔。</p>
+            <p>在 CSV、TSV 和带分隔符的 TXT 文件中，seere 会保留值中间或末尾的双引号，例如 <code>12"</code>。如果用双引号括住整个值，请将内部的每个双引号写两次。例如，<code>"12"""</code> 会显示为 <code>12"</code>。</p>
             <p>seere 读取 XLSX 文件中已保存的值。它不会重新计算公式，也不会显示通过单元格格式添加的前导零。</p>
           </details>
         </section>
@@ -88,6 +89,7 @@
             放大截图 <span aria-hidden="true">↗</span>
           </a>
           <p>数值列默认开启 <strong>合计</strong>，统计范围包括所有页面中符合条件的行。对于 <code>01</code> 这样的编码，请取消勾选 <strong>视为数字</strong>，以便按文本区分带前导零的编码。</p>
+          <p>点击表格底部的 <strong>合计 8</strong>，即可只复制数字 <code>8</code>。如果同一列还显示计数，请点击要复制的那一行。</p>
           <details>
             <summary>组合多个筛选条件，按多列排序</summary>
             <p>在同一列输入 <code>y</code>，点击 <strong>以 OR 添加</strong>，即可看到包含 x 或 y 的 4 行数据。点击 <strong>替换</strong>或按 Enter 键可覆盖该列的全部条件。如果再为另一列设置条件，只有同时满足两列条件的行才会保留。</p>
