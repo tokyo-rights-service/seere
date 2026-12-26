@@ -294,6 +294,17 @@ impl Records<'_> {
                     self.value.push('"');
                     self.state = State::Quoted;
                 }
+                // Some TSV writers emit a literal quoted phrase followed by
+                // more text. Restore both quotes only if no field/row boundary
+                // was consumed and no doubled quotes were decoded.
+                State::AfterQuote
+                    if self.delimiter == '\t' && !self.value.contains(['\t', '\r', '\n', '"']) =>
+                {
+                    self.value.insert(0, '"');
+                    self.value.push('"');
+                    self.value.push(ch);
+                    self.state = State::Bare;
+                }
                 State::AfterQuote => {
                     bail!(trf!(
                         "{}行目の閉じ引用符の後に余分な文字があります。",
@@ -625,8 +636,48 @@ mod tests {
     }
 
     #[test]
+    fn tsv_keeps_quoted_prefixes_alongside_quoted_fields() -> Result<()> {
+        let events = parse(
+            b"id\ttitle\tnote\r\n1\t\"Example\" edition\t\"plain\"\r\n2\t\"abc\"xyz\t\"a\"\"b\"\r\n3\t\"x\ty\r\nz\"\t\"end\" text\r\n4\tNext\t",
+            standard(),
+        )?;
+        let expected = [
+            (2, ["1", "\"Example\" edition", "plain"]),
+            (3, ["2", "\"abc\"xyz", "a\"b"]),
+            (4, ["3", "x\ty\r\nz", "\"end\" text"]),
+            (6, ["4", "Next", ""]),
+        ];
+        assert_eq!(events.len(), expected.len() + 1);
+        for (event, (start, cells)) in events[1..].iter().zip(expected) {
+            assert!(matches!(event, Input::Row { line, values }
+                if *line == start && values == &cells.map(|v| Some(v.to_owned()))));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn tsv_quoted_prefix_can_end_at_chunk_boundary() -> Result<()> {
+        let prefix = "id\ttitle\n1\t\"";
+        let text = "x".repeat(CHUNK - prefix.len() - 1);
+        let input = format!("{prefix}{text}\" edition");
+        let events = parse(input.as_bytes(), standard())?;
+        assert!(matches!(&events[1], Input::Row { values, .. }
+            if values[1].as_deref() == Some(&input[prefix.len() - 1..])));
+        Ok(())
+    }
+
+    #[test]
     fn malformed_input_is_rejected() {
-        for input in ["a,b\n1", "x\n\"unclosed", "x\n\"closed\"oops", "\r\n"] {
+        for input in [
+            "a,b\n1",
+            "x\n\"unclosed",
+            "x\n\"closed\"oops",
+            "a,b\n1,\"Example\" edition",
+            "a\tb\n1\t\"x\ty\"oops",
+            "a\tb\n1\t\"x\ny\"oops",
+            "a\tb\n1\t\"x\"\"y\"oops",
+            "\r\n",
+        ] {
             assert!(parse(input.as_bytes(), standard()).is_err(), "{input}");
         }
         let options = ImportOptions {
