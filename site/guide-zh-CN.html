@@ -78,6 +78,7 @@
             <summary>解决乱码或列错位问题，切换 Excel 工作表</summary>
             <p>打开 <strong>导入设置</strong>。对于 CSV、TSV 和带分隔符的 TXT 文件，选择字符编码和分隔符。对于 XLSX 文件，选择工作表。然后点击 <strong>在新标签页中打开</strong>。练习文件均使用 UTF-8 编码，TSV 用制表符分隔，CSV 用逗号分隔。</p>
             <p>在 CSV、TSV 和带分隔符的 TXT 文件中，seere 会保留值中间或末尾的双引号，例如 <code>12"</code>。如果用双引号括住整个值，请将内部的每个双引号写两次。例如，<code>"12"""</code> 会显示为 <code>12"</code>。</p>
+            <p>在制表符分隔的文件中，如果字段以带双引号的短语开头，后面还有文字，例如 <code>"A" B</code>，seere 会保留这两个双引号。在逗号分隔的 CSV 文件中，请写成 <code>"""A"" B"</code> 来表示相同的值。</p>
             <p>seere 读取 XLSX 文件中已保存的值。它不会重新计算公式，也不会显示通过单元格格式添加的前导零。</p>
           </details>
         </section>

@@ -78,6 +78,7 @@
             <summary>Fix garbled text, adjust columns or switch Excel sheets</summary>
             <p>Open <strong>Import settings</strong>. Choose the encoding and delimiter for CSV, TSV or delimited TXT files, or the worksheet for XLSX. Click <strong>Open in a new tab</strong> to apply your settings. All samples use UTF-8, with tabs in the TSV file and commas in the CSV files.</p>
             <p>In CSV, TSV and delimited TXT files, seere keeps double quotes in the middle or at the end of an unquoted field such as <code>12"</code>. Inside a quoted field, write each double quote twice. For example, <code>"12"""</code> displays as <code>12"</code>.</p>
+            <p>In a tab-separated file, seere keeps both quotes when a field starts with a quoted phrase followed by more text, as in <code>"A" B</code>. In a comma-separated CSV file, write <code>"""A"" B"</code> to get the same value.</p>
             <p>For XLSX, seere reads stored values. It skips formula recalculation and ignores leading zeros added by display formatting.</p>
           </details>
         </section>

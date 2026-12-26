@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 
 const origin = "https://seere.rights.tokyo";
 const live = process.argv.includes("--live");
-const previewVersion = "0.1.5-preview.10";
+const previewVersion = "0.1.5-preview.11";
 const releases = "https://github.com/tokyo-rights-service/seere/releases";
 const previewUrl = releases + "/tag/v" + previewVersion;
 const installers = ["x64", "ARM64"].map(cpu => ({
@@ -151,7 +151,7 @@ try {
       assert.equal(await page.locator('nav a[lang="' + other + '"]').getAttribute("href"), guide(other) + ".html");
     }
     for (const summary of await page.locator("summary").all()) await summary.click();
-    await checkCopy("#open", ["Ctrl+W", ...table, '"12"""']);
+    await checkCopy("#open", ["Ctrl+W", ...table, '"12"""', '"A" B', '"""A"" B"']);
     await checkCopy("#filter", [total]);
     await checkCopy("#open", ["Ctrl+Shift+O", "Ctrl+B", ...sidebar, "nisaba.exe", ...nisaba]);
     await checkWidths();

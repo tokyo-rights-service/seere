@@ -49,6 +49,8 @@ Open **Import settings** on the source tab. Change the settings, then choose **O
 
 In CSV, TSV and delimited TXT files, seere keeps double quotes in the middle or at the end of an unquoted field such as `12"`. Inside a quoted field, write each double quote twice. For example, `"12"""` displays as `12"`.
 
+In a tab-separated file, seere keeps both quotes when a field starts with a quoted phrase followed by more text, as in `"A" B`. In a comma-separated CSV file, write `"""A"" B"` to get the same value.
+
 For delimited text, the header number counts nonempty records. A quoted field can include a line break. The **Source row** gutter identifies the starting line of each record, or the worksheet row for XLSX.
 
 ## Fix an import error
