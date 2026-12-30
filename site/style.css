@@ -155,8 +155,8 @@ li strong { padding-inline: .15em; white-space: nowrap; }
 #windows-preview { grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--rule); }
 #windows-preview dd:last-child { display: grid; justify-items: center; gap: .3rem; }
 #windows-preview dl + p { margin-top: .8rem; }
-/* The app links to #download. Keep the Windows preview link in view too. */
-#download { grid-template-columns: 1fr 1fr; gap: 1.6rem 6%; scroll-margin-top: min(27rem, 70vh); }
+/* The app links to #download. Keep the Mac and Windows preview downloads in view too. */
+#download { grid-template-columns: 1fr 1fr; gap: 1.6rem 6%; scroll-margin-top: min(34rem, 94vh); }
 #download h3 { margin-top: 1.4rem; }
 #windows-preview p + p, #download p + p { margin-top: .7em; }
 #download [role="status"] { color: var(--plum); font-weight: 650; }

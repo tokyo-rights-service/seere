@@ -42,6 +42,7 @@
     </div>
     <div class="manual">
       <nav aria-label="目次">
+        <a href="#macos">Mac にインストールする</a>
         <a href="#open">表を開く</a>
         <a href="#filter">絞り込みと合計</a>
         <a href="#values">値ごとの件数</a>
@@ -50,6 +51,16 @@
         <a href="#export">コピーと出力</a>
       </nav>
       <article>
+        <section id="macos">
+          <h2>Mac にインストールする</h2>
+          <p>Apple メニューの「この Mac について」で、チップが Apple M シリーズであることを確認します。Intel Mac には対応していません。</p>
+          <p class="mac-download"><a class="button" href="https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.12/seere-0.1.5-macos-arm64.dmg">Mac 試用版をダウンロード（DMG） <span aria-hidden="true">↓</span></a> <a href="https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.12/seere-0.1.5-macos-arm64.dmg.sha256">SHA-256</a></p>
+          <ol>
+            <li>「ダウンロード」フォルダで DMG ファイルをダブルクリックします。開いたウィンドウで <strong>seere</strong> を <strong>Applications</strong>（アプリケーション）フォルダにドラッグします。</li>
+            <li>コピーが終わったら、Finder のサイドバーで「seere」の横にある取り出しボタンを押します。</li>
+            <li>「アプリケーション」フォルダの <strong>seere</strong> をダブルクリックします。初回起動時にインターネットからダウンロードしたアプリを開くか確認されたら、「開く」を選びます。</li>
+          </ol>
+        </section>
         <section id="open">
           <h2>表を開く</h2>
           <p><code>multiple-tables.tsv</code> をウィンドウにドラッグするか、<strong>ファイル → ファイルを開く</strong> から選びます。プレビューが終わったら <strong>表1</strong> を選びます。8行の下に入庫の合計 239、出庫の合計 109 が表示されます。</p>

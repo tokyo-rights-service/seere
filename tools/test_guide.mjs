@@ -10,6 +10,7 @@ const live = process.argv.includes("--live");
 const previewVersion = "0.1.5-preview.11";
 const releases = "https://github.com/tokyo-rights-service/seere/releases";
 const previewUrl = releases + "/tag/v" + previewVersion;
+const macUrl = releases + "/download/v0.1.5-preview.12/seere-0.1.5-macos-arm64.dmg";
 const installers = ["x64", "ARM64"].map(cpu => ({
   cpu,
   url: `${releases}/download/v${previewVersion}/seere-${previewVersion}-windows-${cpu.toLowerCase()}-setup.exe`,
@@ -111,11 +112,11 @@ try {
     await checkCopy("#guide", ["Language", ...labels]);
     await page.locator('.hero a[href="#windows-preview"]').click();
     await checkCopy("#windows-preview", ["Windows", previewVersion, "x64", "ARM64"]);
-    const releaseLink = page.locator("#windows-preview a[href*='/releases/tag/']");
+    const releaseLink = page.locator(`#windows-preview a[href="${previewUrl}"]`);
     assert.ok(await releaseLink.isVisible());
     assert.equal(await releaseLink.getAttribute("href"), previewUrl);
-    const previewLinks = page.locator("#windows-preview a");
-    assert.equal(await previewLinks.count(), 5);
+    const previewLinks = page.locator("#windows-preview dl a, #windows-preview dl + p a");
+    assert.equal(await previewLinks.count(), 7);
     for (const { cpu, url } of installers) {
       const row = page.locator("#windows-preview dl div").filter({ hasText: "Windows " + cpu });
       const exe = row.getByRole("link", { name: new RegExp(cpu + " EXE") });
@@ -156,7 +157,13 @@ try {
     await checkCopy("#open", ["Ctrl+Shift+O", "Ctrl+B", ...sidebar, "nisaba.exe", ...nisaba]);
     await checkWidths();
     const topics = page.locator(".manual nav a");
-    assert.equal(await topics.count(), Object.keys(guideScreens).length);
+    assert.equal(await topics.count(), Object.keys(guideScreens).length + 1);
+    await topics.filter({ hasText: "Mac" }).click();
+    assert.equal(new URL(page.url()).hash, "#macos");
+    await checkCopy("#macos", ["Intel", "DMG", "seere"]);
+    assert.equal(await page.locator("#macos ol li").count(), 3);
+    assert.equal(await page.locator("#macos a.button").getAttribute("href"), macUrl);
+    assert.equal(await page.locator("#macos a", { hasText: "SHA-256" }).getAttribute("href"), macUrl + ".sha256");
     for (const [hash, name] of Object.entries(guideScreens)) {
       await page.locator(`.manual nav a[href="${hash}"]`).click();
       assert.equal(new URL(page.url()).hash, hash);

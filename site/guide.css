@@ -55,6 +55,9 @@ h2 {
   text-wrap: pretty;
 }
 h2::before { margin-right: .55em; }
+.mac-download { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1.25rem; }
+.mac-download .button { max-width: 100%; padding: .65em 1em; gap: .5em; line-height: 1.5; }
+#macos ol { margin-top: 1.5rem; line-height: 1.9; }
 article p { line-height: 1.9; }
 article strong, code { display: inline-block; max-width: 100%; }
 article p + p, .preview + p { margin-top: 1.2em; }
