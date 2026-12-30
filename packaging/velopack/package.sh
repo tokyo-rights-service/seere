@@ -93,9 +93,7 @@ else
     if [[ $identity != - ]]; then
         codesign --sign "$identity" --timestamp "$image"
         codesign --verify --verbose=2 "$image"
-        xcrun notarytool submit "$image" --keychain-profile "$SEERE_NOTARY_PROFILE" --wait
-        xcrun stapler staple "$image"
-        xcrun stapler validate "$image"
+        bash packaging/macos/notarize.sh "$image"
     fi
     hdiutil verify "$image"
 fi

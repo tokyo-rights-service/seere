@@ -27,9 +27,30 @@ python3 tools/notices.py aarch64-apple-darwin
 bash packaging/macos/package.sh
 ```
 
-The default is an ad hoc signed app inside an unsigned DMG for testing. Use the packaging script's `--sign` option with a Developer ID Application identity for release signing. Complete notarization and verify the installed app separately before public distribution.
+The default is an ad hoc signed app inside an unsigned DMG for testing.
+For a manual-update release, replace the last command above with the following
+steps. Set `SEERE_APP_IDENTITY` to the full Developer ID Application name from
+`security find-identity -v -p codesigning` and `SEERE_NOTARY_PROFILE` to the
+exported name of a Keychain profile created with `xcrun notarytool store-credentials`.
 
-The manual GitHub Actions workflow builds and tests the app. It only attaches a DMG and checksum to an existing GitHub release draft whose version and target commit match the checkout. It never publishes a release.
+```sh
+set -e
+bash packaging/macos/package.sh --sign "$SEERE_APP_IDENTITY"
+version=$(awk -F '"' '/^version = / {print $2; exit}' Cargo.toml)
+file="seere-$version-macos-arm64.dmg"
+bash packaging/macos/notarize.sh "builds/$file"
+(cd builds && shasum -a 256 "$file" > "$file.sha256")
+```
+
+The notarization script submits the signed image to Apple, requires acceptance,
+staples the ticket in place and checks Gatekeeper for the image and the app.
+If authentication fails, fix the profile and resume from the notarization step.
+If the wait is interrupted after upload, pass the printed submission UUID as
+the second argument to `notarize.sh` with the same DMG to resume without uploading again.
+Generate checksums only after stapling. Test installation on a clean Mac before
+distribution. For automatic updates, use the [Velopack instructions](velopack/README.md).
+
+The manual GitHub Actions workflow builds and tests the app. It only attaches a test DMG and checksum to an existing GitHub release draft whose version and target commit match the checkout. Replace both with the notarized image and its checksum before publishing.
 
 ## Before publication
 
