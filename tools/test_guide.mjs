@@ -116,7 +116,7 @@ try {
     assert.ok(await releaseLink.isVisible());
     assert.equal(await releaseLink.getAttribute("href"), previewUrl);
     const previewLinks = page.locator("#windows-preview dl a, #windows-preview dl + p a");
-    assert.equal(await previewLinks.count(), 7);
+    assert.equal(await previewLinks.count(), 8);
     for (const { cpu, url } of installers) {
       const row = page.locator("#windows-preview dl div").filter({ hasText: "Windows " + cpu });
       const exe = row.getByRole("link", { name: new RegExp(cpu + " EXE") });
@@ -133,6 +133,16 @@ try {
           rect.top >= 0 && rect.bottom <= innerHeight;
       })), lang + " preview link off screen at #download, width " + width);
     }
+    const macRow = page.locator("#windows-preview dl div").filter({ hasText: "macOS" });
+    await macRow.locator(`a[href="${guide(lang)}.html#macos"]`).click();
+    assert.equal(new URL(page.url()).hash, "#macos");
+    assert.equal(await page.locator("html").getAttribute("lang"), lang);
+    await page.locator("#macos h2").waitFor();
+    assert.ok(await page.locator("#macos h2").evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= innerHeight;
+    }));
+    await page.goBack();
     const preview = page.locator("#guide .preview img");
     const image = lang === "ja" ? "totals.png" : "totals-" + lang + ".png";
     assert.equal(await preview.getAttribute("src"), image);
