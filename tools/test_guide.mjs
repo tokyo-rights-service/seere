@@ -10,7 +10,7 @@ const live = process.argv.includes("--live");
 const previewVersion = "0.1.5-preview.11";
 const releases = "https://github.com/tokyo-rights-service/seere/releases";
 const previewUrl = releases + "/tag/v" + previewVersion;
-const macUrl = releases + "/download/v0.1.5-preview.12/seere-0.1.5-macos-arm64.dmg";
+const macUrl = releases + "/download/v0.1.5-preview.13/seere-0.1.5-preview.13-macos-arm64.dmg";
 const installers = ["x64", "ARM64"].map(cpu => ({
   cpu,
   url: `${releases}/download/v${previewVersion}/seere-${previewVersion}-windows-${cpu.toLowerCase()}-setup.exe`,

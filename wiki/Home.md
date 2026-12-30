@@ -4,7 +4,7 @@ Use seere to inspect local CSV, TSV, delimited TXT and XLSX files, total a filte
 
 This guide uses the **English** interface in [Windows preview 0.1.5-preview.11](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.11). The sample files keep their original Japanese column names.
 
-**Mac with Apple silicon** · [Download the notarized DMG](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.12/seere-0.1.5-macos-arm64.dmg) · [Installation steps](Installation.md#macos)
+**Mac with Apple silicon** · [Download the notarized DMG](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.13/seere-0.1.5-preview.13-macos-arm64.dmg) · [Installation steps](Installation.md#macos)
 
 **Windows** · See [Installation](Installation.md) to choose the x64 or ARM64 installer. Both installers are unsigned and require manual updates.
 

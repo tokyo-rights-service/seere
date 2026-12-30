@@ -2,7 +2,7 @@
 
 **[Windows preview 0.1.5-preview.11](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.11)** includes x64 and ARM64 installers and SHA-256 checksums.
 
-**[Mac preview 0.1.5-preview.12](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.12)** is signed with the Developer ID of Tokyo Rights Service KK. and notarized by Apple. [Install on macOS](#macos).
+**[Mac preview 0.1.5-preview.13](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.13)** is signed with the Developer ID of Tokyo Rights Service KK. and notarized by Apple. [Install on macOS](#macos).
 
 Both previews display version 0.1.5 and require manual updates. After installation, [choose your language](Home.md#choose-your-language) or use the system default.
 
@@ -14,7 +14,7 @@ Both Windows installers are unsigned. Windows may warn about an unknown publishe
 | --- | --- | --- |
 | 64-bit Windows on Intel or AMD | [Download x64](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.11/seere-0.1.5-preview.11-windows-x64-setup.exe) | [x64 SHA-256](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.11/seere-0.1.5-preview.11-windows-x64-setup.exe.sha256) |
 | Windows on Arm | [Download ARM64](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.11/seere-0.1.5-preview.11-windows-arm64-setup.exe) | [ARM64 SHA-256](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.11/seere-0.1.5-preview.11-windows-arm64-setup.exe.sha256) |
-| Mac with Apple silicon | [Download DMG](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.12/seere-0.1.5-macos-arm64.dmg) | [DMG SHA-256](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.12/seere-0.1.5-macos-arm64.dmg.sha256) |
+| Mac with Apple silicon | [Download DMG](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.13/seere-0.1.5-preview.13-macos-arm64.dmg) | [DMG SHA-256](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.13/seere-0.1.5-preview.13-macos-arm64.dmg.sha256) |
 
 On Windows, check **Settings → System → About → System type**. The installer checks the native processor, so choose ARM64 on an Arm PC even if you can run x64 programs.
 
@@ -27,7 +27,7 @@ If you tried an older NSIS test installer, close seere and uninstall that test v
 ## macOS
 
 1. Open the Apple menu and choose **About This Mac**. Look for an Apple M-series chip. Intel Macs are unsupported.
-2. [Download seere for Mac](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.12/seere-0.1.5-macos-arm64.dmg) and open `seere-0.1.5-macos-arm64.dmg` from your Downloads folder.
+2. [Download seere for Mac](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.13/seere-0.1.5-preview.13-macos-arm64.dmg) and open `seere-0.1.5-preview.13-macos-arm64.dmg` from your Downloads folder.
 3. Drag **seere** onto the **Applications** shortcut in the disk image window. Wait for the copy to finish.
 4. In Finder, eject the **seere** disk image. Open **Applications** and double-click **seere**.
 5. If macOS asks whether to open an app downloaded from the internet, click **Open**.
