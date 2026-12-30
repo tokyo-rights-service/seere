@@ -1,8 +1,12 @@
 # Installation
 
-**[Windows preview 0.1.5-preview.11](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.11)** includes x64 and ARM64 installers and SHA-256 checksums. The app displays version 0.1.5. After installation, [choose your language](Home.md#choose-your-language) or use the system default.
+**[Windows preview 0.1.5-preview.11](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.11)** includes x64 and ARM64 installers and SHA-256 checksums.
 
-Both installers are unsigned. Windows may warn about an unknown publisher or block installation. Keep Windows protections enabled and test with copies of trusted, non-sensitive data. This preview requires manual updates. Signed installers and the Mac download are still in preparation.
+**[Mac preview 0.1.5-preview.12](https://github.com/tokyo-rights-service/seere/releases/tag/v0.1.5-preview.12)** is signed with the Developer ID of Tokyo Rights Service KK. and notarized by Apple. [Install on macOS](#macos).
+
+Both previews display version 0.1.5 and require manual updates. After installation, [choose your language](Home.md#choose-your-language) or use the system default.
+
+Both Windows installers are unsigned. Windows may warn about an unknown publisher or block installation. Keep Windows protections enabled and test with copies of trusted, non-sensitive data.
 
 ## Choose the package for your computer
 
@@ -10,9 +14,9 @@ Both installers are unsigned. Windows may warn about an unknown publisher or blo
 | --- | --- | --- |
 | 64-bit Windows on Intel or AMD | [Download x64](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.11/seere-0.1.5-preview.11-windows-x64-setup.exe) | [x64 SHA-256](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.11/seere-0.1.5-preview.11-windows-x64-setup.exe.sha256) |
 | Windows on Arm | [Download ARM64](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.11/seere-0.1.5-preview.11-windows-arm64-setup.exe) | [ARM64 SHA-256](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.11/seere-0.1.5-preview.11-windows-arm64-setup.exe.sha256) |
-| Mac with Apple silicon | ARM64 disk image (planned) | — |
+| Mac with Apple silicon | [Download DMG](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.12/seere-0.1.5-macos-arm64.dmg) | [DMG SHA-256](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.12/seere-0.1.5-macos-arm64.dmg.sha256) |
 
-On Windows, check **Settings → System → About → System type**. The installer checks the native processor, so choose ARM64 on an Arm PC even if you can run x64 programs. On a Mac, check **About This Mac** for an Apple chip.
+On Windows, check **Settings → System → About → System type**. The installer checks the native processor, so choose ARM64 on an Arm PC even if you can run x64 programs.
 
 ## Windows
 
@@ -20,13 +24,19 @@ Run the installer under your normal account and start seere from the Start menu.
 
 If you tried an older NSIS test installer, close seere and uninstall that test version once before switching to the update-enabled installer. If you used a development ZIP, retire any shortcuts to that folder. Keep unrelated files and your original data.
 
-## macOS (planned)
+## macOS
 
-Open the disk image and drag **seere.app** into **Applications**. Eject the disk image and open seere from Applications. Quit the app before replacing it with a newer copy or moving it to the Trash.
+1. Open the Apple menu and choose **About This Mac**. Look for an Apple M-series chip. Intel Macs are unsupported.
+2. [Download seere for Mac](https://github.com/tokyo-rights-service/seere/releases/download/v0.1.5-preview.12/seere-0.1.5-macos-arm64.dmg) and open `seere-0.1.5-macos-arm64.dmg` from your Downloads folder.
+3. Drag **seere** onto the **Applications** shortcut in the disk image window. Wait for the copy to finish.
+4. In Finder, eject the **seere** disk image. Open **Applications** and double-click **seere**.
+5. If macOS asks whether to open an app downloaded from the internet, click **Open**.
+
+To update, quit seere and repeat the steps with the newer DMG. Choose **Replace** when Finder asks. To uninstall, quit seere and move it from **Applications** to the Trash.
 
 ## Updates
 
-The Windows preview reports version 0.1.5. Check the [Releases page](https://github.com/tokyo-rights-service/seere/releases) for new previews. The following steps apply to signed releases once available.
+Check the [Releases page](https://github.com/tokyo-rights-service/seere/releases) for new previews. The following steps apply to future releases with built-in updates.
 
 1. Click the settings gear and open **About seere** to see the installed version. Select **Check for updates**. To enable automatic checks, select **Automatically check for updates at startup (once a day at most)**. This option starts off and can be disabled at any time.
 2. When a newer version appears, review the changes. In an update-enabled installation, choose **Download update**. Source and manual-only builds offer the official download page instead.
