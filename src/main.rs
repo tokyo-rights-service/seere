@@ -62,12 +62,17 @@ fn main() -> eframe::Result<()> {
         .map(std::path::PathBuf::from)
         .collect::<Vec<_>>();
     let placement = placement::Placement::load(0, 1.);
+    // Keep the bundle's Dock icon. Omitting the icon would select eframe's own.
+    #[cfg(target_os = "macos")]
+    let icon = eframe::egui::IconData::default();
+    #[cfg(not(target_os = "macos"))]
+    let icon = eframe::egui::IconData {
+        rgba: include_bytes!(concat!(env!("OUT_DIR"), "/icon.rgba")).to_vec(),
+        width: 256,
+        height: 256,
+    };
     let options = eframe::NativeOptions {
-        viewport: placement.builder.clone().with_icon(eframe::egui::IconData {
-            rgba: include_bytes!(concat!(env!("OUT_DIR"), "/icon.rgba")).to_vec(),
-            width: 256,
-            height: 256,
-        }),
+        viewport: placement.builder.clone().with_icon(icon),
         ..Default::default()
     };
     eframe::run_native(
